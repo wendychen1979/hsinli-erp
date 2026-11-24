@@ -182,7 +182,12 @@ $('cam').addEventListener('change', async e => {
   head();
   try {
     await liff.init({liffId: CONFIG.LIFF_ID});
-    if (!liff.isLoggedIn()) { liff.login({redirectUri: location.href}); return; }
+    if (!liff.isLoggedIn()) {
+      let tried = ''; try { tried = sessionStorage.getItem('stLoginTry'); sessionStorage.setItem('stLoginTry', '1'); } catch (x) {}
+      if (tried) { $('main').innerHTML = errBox('LINE 登入失敗，請關閉畫面後從 LINE 重新打開'); return; }
+      liff.login({redirectUri: location.href}); return;
+    }
+    try { sessionStorage.removeItem('stLoginTry'); } catch (x) {}
     ID_TOKEN = liff.getIDToken();
     const c = initialCode(); c ? load(c) : vHome();
   } catch (x) { $('main').innerHTML = errBox('無法開啟：' + (x.message || x)); }

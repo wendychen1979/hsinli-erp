@@ -36,6 +36,9 @@ main{padding:12px 14px}
 .bar .in{max-width:560px;margin:0 auto;display:flex;gap:8px}.bar .btn{margin:0}
 .ph img{width:100%;border-radius:10px;border:1px solid var(--line)}
 .hide{display:none!important}
+.pgb{min-width:52px;height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font:700 16px system-ui;color:var(--ink)}
+.pgb.done{background:var(--go2);border-color:var(--go)}
+.ex{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
 .mask{position:fixed;inset:0;background:#0007;z-index:9;display:flex;align-items:center;justify-content:center;padding:20px}
 .dlg{background:#fff;border-radius:14px;padding:18px;max-width:420px;width:100%}
 .dlg h2{margin:0 0 8px;font-size:18px}
@@ -51,21 +54,22 @@ main{padding:12px 14px}
 <div class="bar hide" id="bar"><div class="in" id="barIn"></div></div>
 <div class="mask hide" id="mask"><div class="dlg" id="dlg"></div></div>
 <input type="file" accept="image/*" capture="environment" id="cam" class="hide">
+<input type="file" accept="image/*" capture="environment" id="xcam" class="hide">
 <script>
 const CONFIG = {
   LIFF_ID: '2010345991-LOgTnBvD',
   GAS_URL: 'https://script.google.com/macros/s/AKfycbwE_JCeDRDq9aaNR5nh_v-qCanMV_0E5oT8PX6qalYFq5_Bo2h1D8SLVwvk9pIPe7tOUA/exec',
 };
 const T = {
-  zh:{t:'盤點',scan:'掃描盤點單 QR',or:'或輸入頁碼（印在 QR 下面）',open:'打開',online:'線上填寫',photo:'拍照辨識',take:'拍這一頁',retake:'重拍',reading:'辨識中，約 10–30 秒…',done:'已填過：',over:'送出會蓋掉原本的數量',blank:'這區沒有就留空；有位置但沒貨填 0',unsure:'黃色＝看不清楚，請對照紙本確認',submit:'送出這一頁',saving:'儲存中…',ok:'已送出',okMsg:n=>'已存 '+n+' 項',left:n=>n?'這張單還有 '+n+' 頁沒填':'這張單全部完成',next:'下一頁',scanNext:'掃下一張',confirm:n=>'確定送出？已填 '+n+' 項，空白的不會記錄。',yes:'確定',no:'取消',bind:'第一次使用，請綁定員工編號',emp:'員工編號',code:'驗證碼',bindBtn:'綁定',page:(a,b)=>'第 '+a+' / '+b+' 頁',bad:'只能填數字'},
-  vi:{t:'Kiểm kê',scan:'Quét mã QR phiếu kiểm kê',or:'Hoặc nhập mã trang (in dưới mã QR)',open:'Mở',online:'Nhập trực tiếp',photo:'Chụp ảnh',take:'Chụp trang này',retake:'Chụp lại',reading:'Đang đọc, khoảng 10–30 giây…',done:'Đã nhập: ',over:'Gửi lại sẽ thay số cũ',blank:'Không có ở khu này thì để trống; có chỗ nhưng hết hàng nhập 0',unsure:'Màu vàng = không rõ, hãy so với phiếu giấy',submit:'Gửi trang này',saving:'Đang lưu…',ok:'Đã gửi',okMsg:n=>'Đã lưu '+n+' mục',left:n=>n?'Phiếu này còn '+n+' trang chưa nhập':'Phiếu này đã xong',next:'Trang sau',scanNext:'Quét phiếu khác',confirm:n=>'Gửi? Đã nhập '+n+' mục, ô trống không ghi.',yes:'Gửi',no:'Hủy',bind:'Lần đầu dùng, hãy nhập mã nhân viên',emp:'Mã nhân viên',code:'Mã xác nhận',bindBtn:'Liên kết',page:(a,b)=>'Trang '+a+' / '+b,bad:'Chỉ nhập số'},
-  id:{t:'Stok opname',scan:'Pindai QR lembar hitung',or:'Atau ketik kode halaman (di bawah QR)',open:'Buka',online:'Isi online',photo:'Foto',take:'Foto halaman ini',retake:'Foto ulang',reading:'Membaca, sekitar 10–30 detik…',done:'Sudah diisi: ',over:'Kirim ulang akan mengganti angka lama',blank:'Kosongkan jika tidak ada di area ini; isi 0 jika tempatnya ada tapi habis',unsure:'Kuning = kurang jelas, cocokkan dengan kertas',submit:'Kirim halaman ini',saving:'Menyimpan…',ok:'Terkirim',okMsg:n=>n+' item tersimpan',left:n=>n?'Masih '+n+' halaman belum diisi':'Lembar ini selesai',next:'Halaman berikut',scanNext:'Pindai lembar lain',confirm:n=>'Kirim? '+n+' item terisi, yang kosong tidak dicatat.',yes:'Kirim',no:'Batal',bind:'Pertama kali, hubungkan nomor karyawan',emp:'Nomor karyawan',code:'Kode verifikasi',bindBtn:'Hubungkan',page:(a,b)=>'Halaman '+a+' / '+b,bad:'Hanya angka'},
-  en:{t:'Stock count',scan:'Scan count sheet QR',or:'Or type the page code (under the QR)',open:'Open',online:'Type in',photo:'Photo',take:'Photograph this page',retake:'Retake',reading:'Reading, about 10–30 s…',done:'Already filled: ',over:'Sending again replaces the old numbers',blank:'Leave blank if not in this area; 0 if the spot is empty',unsure:'Yellow = unclear, check against the paper',submit:'Send this page',saving:'Saving…',ok:'Sent',okMsg:n=>n+' items saved',left:n=>n?n+' page(s) of this sheet still open':'This sheet is complete',next:'Next page',scanNext:'Scan another sheet',confirm:n=>'Send? '+n+' items filled; blanks are not recorded.',yes:'Send',no:'Cancel',bind:'First time: link your employee number',emp:'Employee no.',code:'Verification code',bindBtn:'Link',page:(a,b)=>'Page '+a+' / '+b,bad:'Numbers only'},
+  zh:{back:'返回清單',list:'進行中的盤點單（點頁次開始填）',none:'目前沒有進行中的盤點單',extra:'＋清單外品項',extraT:'清單外品項',exName:'品名（看標籤寫）',exQty:'數量',exNote:'備註',exPhoto:'拍照（選填）',add:'加入',del:'刪除',t:'盤點',scan:'掃描盤點單 QR',or:'或輸入頁碼（印在 QR 下面）',open:'打開',online:'線上填寫',photo:'拍照辨識',take:'拍這一頁',retake:'重拍',reading:'辨識中，約 10–30 秒…',done:'已填過：',over:'送出會蓋掉原本的數量',blank:'這區沒有就留空；有位置但沒貨填 0',unsure:'黃色＝看不清楚，請對照紙本確認',submit:'送出這一頁',saving:'儲存中…',ok:'已送出',okMsg:n=>'已存 '+n+' 項',left:n=>n?'這張單還有 '+n+' 頁沒填':'這張單全部完成',next:'下一頁',scanNext:'掃下一張',confirm:n=>'確定送出？已填 '+n+' 項，空白的不會記錄。',yes:'確定',no:'取消',bind:'第一次使用，請綁定員工編號',emp:'員工編號',code:'驗證碼',bindBtn:'綁定',page:(a,b)=>'第 '+a+' / '+b+' 頁',bad:'只能填數字'},
+  vi:{back:'Về danh sách',list:'Phiếu đang kiểm (bấm số trang để nhập)',none:'Hiện không có phiếu nào',extra:'＋Hàng ngoài danh sách',extraT:'Hàng ngoài danh sách',exName:'Tên hàng (theo nhãn)',exQty:'Số lượng',exNote:'Ghi chú',exPhoto:'Chụp ảnh (không bắt buộc)',add:'Thêm',del:'Xóa',t:'Kiểm kê',scan:'Quét mã QR phiếu kiểm kê',or:'Hoặc nhập mã trang (in dưới mã QR)',open:'Mở',online:'Nhập trực tiếp',photo:'Chụp ảnh',take:'Chụp trang này',retake:'Chụp lại',reading:'Đang đọc, khoảng 10–30 giây…',done:'Đã nhập: ',over:'Gửi lại sẽ thay số cũ',blank:'Không có ở khu này thì để trống; có chỗ nhưng hết hàng nhập 0',unsure:'Màu vàng = không rõ, hãy so với phiếu giấy',submit:'Gửi trang này',saving:'Đang lưu…',ok:'Đã gửi',okMsg:n=>'Đã lưu '+n+' mục',left:n=>n?'Phiếu này còn '+n+' trang chưa nhập':'Phiếu này đã xong',next:'Trang sau',scanNext:'Quét phiếu khác',confirm:n=>'Gửi? Đã nhập '+n+' mục, ô trống không ghi.',yes:'Gửi',no:'Hủy',bind:'Lần đầu dùng, hãy nhập mã nhân viên',emp:'Mã nhân viên',code:'Mã xác nhận',bindBtn:'Liên kết',page:(a,b)=>'Trang '+a+' / '+b,bad:'Chỉ nhập số'},
+  id:{back:'Kembali ke daftar',list:'Lembar yang sedang dihitung (ketuk halaman)',none:'Belum ada lembar hitung',extra:'＋Barang di luar daftar',extraT:'Barang di luar daftar',exName:'Nama barang (lihat label)',exQty:'Jumlah',exNote:'Catatan',exPhoto:'Foto (opsional)',add:'Tambah',del:'Hapus',t:'Stok opname',scan:'Pindai QR lembar hitung',or:'Atau ketik kode halaman (di bawah QR)',open:'Buka',online:'Isi online',photo:'Foto',take:'Foto halaman ini',retake:'Foto ulang',reading:'Membaca, sekitar 10–30 detik…',done:'Sudah diisi: ',over:'Kirim ulang akan mengganti angka lama',blank:'Kosongkan jika tidak ada di area ini; isi 0 jika tempatnya ada tapi habis',unsure:'Kuning = kurang jelas, cocokkan dengan kertas',submit:'Kirim halaman ini',saving:'Menyimpan…',ok:'Terkirim',okMsg:n=>n+' item tersimpan',left:n=>n?'Masih '+n+' halaman belum diisi':'Lembar ini selesai',next:'Halaman berikut',scanNext:'Pindai lembar lain',confirm:n=>'Kirim? '+n+' item terisi, yang kosong tidak dicatat.',yes:'Kirim',no:'Batal',bind:'Pertama kali, hubungkan nomor karyawan',emp:'Nomor karyawan',code:'Kode verifikasi',bindBtn:'Hubungkan',page:(a,b)=>'Halaman '+a+' / '+b,bad:'Hanya angka'},
+  en:{back:'Back to list',list:'Open count sheets (tap a page)',none:'No open count sheets',extra:'＋Item not on list',extraT:'Items not on list',exName:'Item name (from label)',exQty:'Quantity',exNote:'Note',exPhoto:'Photo (optional)',add:'Add',del:'Remove',t:'Stock count',scan:'Scan count sheet QR',or:'Or type the page code (under the QR)',open:'Open',online:'Type in',photo:'Photo',take:'Photograph this page',retake:'Retake',reading:'Reading, about 10–30 s…',done:'Already filled: ',over:'Sending again replaces the old numbers',blank:'Leave blank if not in this area; 0 if the spot is empty',unsure:'Yellow = unclear, check against the paper',submit:'Send this page',saving:'Saving…',ok:'Sent',okMsg:n=>n+' items saved',left:n=>n?n+' page(s) of this sheet still open':'This sheet is complete',next:'Next page',scanNext:'Scan another sheet',confirm:n=>'Send? '+n+' items filled; blanks are not recorded.',yes:'Send',no:'Cancel',bind:'First time: link your employee number',emp:'Employee no.',code:'Verification code',bindBtn:'Link',page:(a,b)=>'Page '+a+' / '+b,bad:'Numbers only'},
 };
 let LANG = 'zh'; try { LANG = localStorage.getItem('st-lang') || (navigator.language||'').slice(0,2).replace('in','id') ; } catch(e){}
 if (!T[LANG]) LANG = 'zh';
 const L = () => T[LANG];
-let ID_TOKEN = '', P = null, MODE = 'online', OCR = null, PHOTO = '', CODE = '';
+let ID_TOKEN = '', P = null, MODE = 'online', OCR = null, PHOTO = '', CODE = '', EXTRA = [], NEWEX = null;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -90,11 +94,18 @@ function head(){
 function spin(msg){ $('main').innerHTML = `<div class="spin"></div><p style="text-align:center;color:var(--mute)">${esc(msg||'')}</p>`; $('bar').classList.add('hide'); }
 function errBox(m){ return `<div class="card err">${esc(m)}</div>`; }
 
+let LIST = null;
 function vHome(msg){
   P = null; head();
-  $('main').innerHTML = (msg?errBox(msg):'') + `<button class="btn p" data-act="scan">${L().scan}</button>
-   <div class="card"><div style="font-size:14px;color:var(--mute)">${L().or}</div><input class="tin" id="code" placeholder="ST-2611-0001-P1" autocapitalize="characters"><button class="btn s" data-act="open">${L().open}</button></div>`;
+  const t = L(), zt = z => ({vi:z.vi,id:z.id,en:z.en})[LANG];
+  const list = LIST === null ? '<div class="spin"></div>' : !LIST.length ? `<div class="card" style="color:var(--mute)">${t.none}</div>` :
+    LIST.map(s => `<div class="card"><b>${esc(s.area)}</b>${zt(s.zone||{})?` <span style="color:var(--mute);font-size:13px">${esc(zt(s.zone))}</span>`:''}<div style="font-size:14px;color:var(--mute)">${esc(s.cat)}・${esc(s.no)}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${s.pages.map(p => `<button class="pgb${p.done?' done':''}" data-act="go" data-code="${esc(p.code)}">${p.page}${p.done?' ✓':''}</button>`).join('')}</div></div>`).join('');
+  $('main').innerHTML = (msg?errBox(msg):'') + `<button class="btn p" data-act="scan">${t.scan}</button>
+   <div style="font-weight:700;margin:14px 0 6px">${t.list}</div>${list}
+   <div class="card"><div style="font-size:14px;color:var(--mute)">${t.or}</div><input class="tin" id="code" placeholder="ST-2611-0001-P1" autocapitalize="characters"><button class="btn s" data-act="open">${t.open}</button></div>`;
   $('bar').classList.add('hide');
+  if (LIST === null) api('stList').then(r => { if (r.needBind) return vBind(); LIST = r.ok ? r.list : []; if (!P) vHome(msg); }).catch(() => { LIST = []; if (!P) vHome(msg); });
 }
 function vBind(){
   $('main').innerHTML = `<div class="card"><b>${L().bind}</b><input class="tin" id="bEmp" placeholder="${L().emp}"><input class="tin" id="bCode" placeholder="${L().code}" inputmode="numeric"><div id="bErr"></div><button class="btn p" data-act="bind">${L().bindBtn}</button></div>`;
@@ -105,9 +116,11 @@ async function load(code){
   const r = await api('stPage', {code});
   if (r.needBind) return vBind();
   if (!r.ok) return vHome(r.msg);
-  P = r; OCR = null; PHOTO = ''; MODE = 'online'; vPage();
+  P = r; OCR = null; PHOTO = ''; MODE = 'online';
+  EXTRA = (r.extras || []).map(x => ({ name: x.name, qty: String(x.qty ?? ''), note: x.note || '', photoUrl: x.photo || '' }));
+  vPage();
 }
-function filledCount(){ return [...document.querySelectorAll('[data-line]')].filter(i=>i.value.trim()!=='').length; }
+function filledCount(){ return [...document.querySelectorAll('[data-line]')].filter(i=>i.value.trim()!=='').length + EXTRA.length; }
 function vPage(){
   head();
   const t = L(), pg = P.page;
@@ -123,8 +136,10 @@ function vPage(){
   const photo = MODE === 'photo' ? `<div class="card">${PHOTO?`<div class="ph"><a href="${esc(PHOTO)}" target="_blank">${t.photo}</a></div>`:''}
       <button class="btn s" data-act="cam">${OCR?t.retake:t.take}</button>${OCR?`<div style="font-size:14px;color:var(--amb)">${t.unsure}</div>`:''}</div>` : '';
   $('main').innerHTML = done + `<div class="mode"><button data-mode="online" aria-pressed="${MODE==='online'}">${t.online}</button><button data-mode="photo" aria-pressed="${MODE==='photo'}">${t.photo}</button></div>`
-    + photo + `<div class="card" style="font-size:14px;color:var(--mute)">${t.blank}</div>` + rows;
-  $('barIn').innerHTML = `<button class="btn p" data-act="send">${t.submit}</button>`;
+    + photo + `<div class="card" style="font-size:14px;color:var(--mute)">${t.blank}</div>` + rows
+    + `<div style="font-weight:700;margin:14px 0 6px">${t.extraT}</div>` + EXTRA.map((x, i) => `<div class="card ex"><div><b>${esc(x.name)}</b>${x.note?`<div style="font-size:13px;color:var(--mute)">${esc(x.note)}</div>`:''}${x.image||x.photoUrl?`<div style="font-size:12px;color:var(--mute)">${t.exPhoto.replace(/[（(].*$/,'')} ✓</div>`:''}</div><b style="font-size:18px">${esc(x.qty)}</b><button class="pgb" data-act="exdel" data-i="${i}">${t.del}</button></div>`).join('')
+    + `<button class="btn s" data-act="exadd">${t.extra}</button>`;
+  $('barIn').innerHTML = `<button class="btn s" style="flex:0 0 30%" data-act="home">${t.back}</button><button class="btn p" data-act="send">${t.submit}</button>`;
   $('bar').classList.toggle('hide', MODE==='photo' && !OCR);
 }
 function dialog(html){ $('dlg').innerHTML = html; $('mask').classList.remove('hide'); }
@@ -135,16 +150,17 @@ async function send(){
   document.querySelectorAll('[data-line]').forEach(i => { const v = i.value.trim(); if (v==='') return; if (!/^\d+(\.\d+)?$/.test(v)) { bad = true; i.style.borderColor='var(--bad)'; } qty[i.dataset.line] = v; });
   if (bad) { dialog(`<h2>${L().bad}</h2><button class="btn s" data-act="close">OK</button>`); return; }
   closeDlg(); spin(L().saving);
-  const r = await api('stSubmit', {code: CODE, qty, method: MODE==='photo'?'拍照辨識':'線上填寫', photo: PHOTO, ocr: OCR?JSON.stringify(OCR):''});
+  const r = await api('stSubmit', {code: CODE, qty, extra: EXTRA, method: MODE==='photo'?'拍照辨識':'線上填寫', photo: PHOTO, ocr: OCR?JSON.stringify(OCR):''});
   if (!r.ok) { vPage(); $('main').insertAdjacentHTML('afterbegin', errBox(r.msg)); return; }
+  LIST = null;
   const t = L(), pg = P.page, nextCode = pg.page < pg.pages ? P.head.no + '-P' + (pg.page+1) : '';
   $('main').innerHTML = `<div class="card" style="text-align:center"><div style="font-size:44px;color:var(--go)">✓</div><h2 style="margin:4px 0">${t.ok}</h2><p>${t.okMsg(r.saved)}<br>${t.left(r.left)}</p></div>`
-    + (nextCode?`<button class="btn p" data-act="go" data-code="${nextCode}">${t.next}</button>`:'') + `<button class="btn s" data-act="scan">${t.scanNext}</button>`;
+    + (nextCode?`<button class="btn p" data-act="go" data-code="${nextCode}">${t.next}</button>`:'') + `<button class="btn s" data-act="home">${t.back}</button><button class="btn s" data-act="scan">${t.scanNext}</button>`;
   $('bar').classList.add('hide');
 }
 
-function shrink(file){ return new Promise((res, rej) => { const img = new Image(); img.onload = () => {
-  const k = Math.min(1, 2000 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+function shrink(file, max){ return new Promise((res, rej) => { const img = new Image(); img.onload = () => {
+  const k = Math.min(1, (max || 2000) / Math.max(img.width, img.height)), c = document.createElement('canvas');
   c.width = Math.round(img.width*k); c.height = Math.round(img.height*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height);
   res(c.toDataURL('image/jpeg', 0.85)); }; img.onerror = rej; img.src = URL.createObjectURL(file); }); }
 
@@ -158,14 +174,25 @@ document.addEventListener('click', async e => {
   }
   if (d.act === 'open') { const c = codeFrom($('code').value); c ? load(c) : vHome('ST-YYMM-NNNN-P1'); }
   if (d.act === 'go') load(d.code);
+  if (d.act === 'home') { P = null; LIST = null; vHome(); }
   if (d.act === 'cam') $('cam').click();
   if (d.act === 'send') dialog(`<h2>${L().confirm(filledCount())}</h2><button class="btn p" data-act="send2">${L().yes}</button><button class="btn s" data-act="close">${L().no}</button>`);
   if (d.act === 'send2') send();
   if (d.act === 'close') closeDlg();
+  if (d.act === 'exadd') { NEWEX = {}; const t = L();
+    dialog(`<h2>${t.extraT}</h2><input class="tin" id="xn" placeholder="${t.exName}"><input class="tin" id="xq" inputmode="decimal" placeholder="${t.exQty}"><input class="tin" id="xr" placeholder="${t.exNote}">
+      <button class="btn s" data-act="exphoto" id="xpb">${t.exPhoto}</button><button class="btn p" data-act="exok">${t.add}</button><button class="btn s" data-act="close">${t.no}</button>`); }
+  if (d.act === 'exphoto') $('xcam').click();
+  if (d.act === 'exok') { const n = $('xn').value.trim(), q = $('xq').value.trim();
+    if (!n) { $('xn').style.borderColor = 'var(--bad)'; return; } if (!/^\d+(\.\d+)?$/.test(q)) { $('xq').style.borderColor = 'var(--bad)'; return; }
+    EXTRA.push({ name: n, qty: q, note: $('xr').value.trim(), image: NEWEX && NEWEX.image || '' }); closeDlg(); vPage(); }
+  if (d.act === 'exdel') { EXTRA.splice(Number(d.i), 1); vPage(); }
   if (d.act === 'bind') { const r = await api('bind', {empId: $('bEmp').value.trim().toUpperCase(), code: $('bCode').value.trim()});
     if (!r.ok) { $('bErr').innerHTML = errBox(r.msg); return; } CODE ? load(CODE) : vHome(); }
 });
 document.addEventListener('input', e => { const i = e.target; if (i.dataset && i.dataset.line) { i.value = i.value.replace(/[^\d.]/g,''); i.closest('.row').classList.toggle('on', i.value!==''); i.closest('.row').classList.remove('unsure'); } });
+$('xcam').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || !NEWEX) return;
+  try { NEWEX.image = await shrink(f, 1200); const b = $('xpb'); if (b) b.textContent = L().exPhoto.replace(/[（(].*$/,'') + ' ✓'; } catch (x) {} });
 $('cam').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   spin(L().reading);

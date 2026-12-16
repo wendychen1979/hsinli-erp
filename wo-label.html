@@ -4,34 +4,64 @@
 <meta charset="utf-8">
 <title>工單箱標籤</title>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style id="pageCss"></style>
 <style>
-  @page { size: A4; margin: 8mm; }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
-  .bar { padding: 12px; background: #f3f4f6; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .bar input { font-size: 18px; padding: 8px; width: 220px; }
-  .bar button { font-size: 18px; padding: 8px 16px; }
+  .bar { padding: 10px 12px; background: #f3f4f6; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 16px; }
+  .bar input, .bar select { font-size: 16px; padding: 6px; }
+  .bar button { font-size: 16px; padding: 6px 14px; cursor: pointer; }
+  .bar .main { background: #1d4ed8; color: #fff; border: 0; border-radius: 6px; }
   #err { color: #b91c1c; }
-  .sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; padding: 4mm; }
-  .lb { border: 1.5px solid #000; height: 66mm; padding: 4mm; display: grid; grid-template-columns: 1fr 32mm; gap: 3mm; break-inside: avoid; page-break-inside: avoid; }
-  .lb .name { font-size: 17pt; font-weight: 700; line-height: 1.2; max-height: 3.6em; overflow: hidden; }
-  .lb .seq { font-size: 26pt; font-weight: 800; margin-top: 2mm; }
-  .lb .qty { font-size: 16pt; font-weight: 700; }
-  .lb .meta { font-size: 10pt; line-height: 1.45; margin-top: 1mm; }
-  .lb .qr { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
-  .lb .qr small { font-size: 8pt; margin-top: 1mm; word-break: break-all; text-align: center; }
-  .rush { display: inline-block; border: 2px solid #000; padding: 0 4px; font-size: 12pt; font-weight: 800; margin-left: 4px; }
-  @media print { .bar { display: none; } .sheet { padding: 0; } }
+  #msg { color: #15803d; }
+  #pick { padding: 8px 12px; font-size: 15px; }
+  #pick table { border-collapse: collapse; width: 100%; max-width: 1000px; }
+  #pick th, #pick td { border-bottom: 1px solid #e5e7eb; padding: 4px 6px; text-align: left; }
+  #pick th { background: #f9fafb; }
+  .lb { border: 1.5px solid #000; display: grid; break-inside: avoid; page-break-inside: avoid; overflow: hidden; }
+  .lb .name { font-weight: 700; line-height: 1.2; overflow: hidden; }
+  .lb .seq { font-weight: 800; }
+  .lb .qty { font-weight: 700; }
+  .lb .meta { line-height: 1.5; color: #111; }
+  .lb .qr { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .lb .qr small { margin-top: 1mm; word-break: break-all; text-align: center; }
+  .rush { display: inline-block; border: 2px solid #000; padding: 0 6px; font-weight: 800; margin-left: 8px; vertical-align: middle; }
+  /* A5 橫式，一張一箱 */
+  .a5x1 .sheet { display: block; }
+  .a5x1 .lb { width: 198mm; height: 136mm; padding: 8mm; grid-template-columns: 1fr 62mm; gap: 6mm; page-break-after: always; margin: 0 auto 6mm; }
+  .a5x1 .name { font-size: 30pt; max-height: 3.7em; }
+  .a5x1 .seq { font-size: 54pt; margin-top: 4mm; }
+  .a5x1 .qty { font-size: 30pt; }
+  .a5x1 .meta { font-size: 14pt; margin-top: 3mm; }
+  .a5x1 .qr small { font-size: 11pt; }
+  .a5x1 .rush { font-size: 24pt; }
+  /* A5 直式，一張兩箱 */
+  .a5x2 .sheet { display: block; }
+  .a5x2 .lb { width: 136mm; height: 96mm; padding: 5mm; grid-template-columns: 1fr 42mm; gap: 4mm; margin: 0 auto 4mm; }
+  .a5x2 .lb:nth-child(2n) { page-break-after: always; }
+  .a5x2 .name { font-size: 19pt; max-height: 3.7em; }
+  .a5x2 .seq { font-size: 36pt; margin-top: 2mm; }
+  .a5x2 .qty { font-size: 20pt; }
+  .a5x2 .meta { font-size: 10.5pt; margin-top: 2mm; }
+  .a5x2 .qr small { font-size: 9pt; }
+  .a5x2 .rush { font-size: 16pt; }
+  @media print { .bar, #pick { display: none !important; } .lb { margin: 0 !important; } }
 </style>
 </head>
-<body>
+<body class="a5x1">
 <div class="bar">
-  工單號 <input id="woIn" placeholder="WO-2612-0001">
-  只印第 <input id="onlyIn" style="width:70px" placeholder="全部"> 箱
-  <button onclick="load()">產生標籤</button>
-  <button onclick="doPrint()">列印</button>
-  <span id="err"></span>
+  紙張
+  <select id="paper" onchange="setPaper()">
+    <option value="a5x1">A5 橫式・一張一箱</option>
+    <option value="a5x2">A5 直式・一張兩箱</option>
+  </select>
+  <button onclick="loadUnprinted()">列出未印標籤的工單</button>
+  或輸入工單號 <input id="woIn" style="width:260px" placeholder="可多筆，用逗號或空白分開">
+  <button onclick="loadTyped()">產生</button>
+  <button class="main" onclick="doPrint()">列印</button>
+  <span id="err"></span><span id="msg"></span>
 </div>
+<div id="pick"></div>
 <div id="out" class="sheet"></div>
 <script>
 const qs = new URLSearchParams(location.search);
@@ -40,7 +70,7 @@ function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 const DEF_API = 'https://script.google.com/macros/s/AKfycbxbcPRVgSIwXeBWqJx7U1tiYcGq8jK9wIewowMxEC22rUKPC-fWUbN2HkdG1xnwIpr_/exec';
 const API = qs.get('api') || (DEF_API.indexOf('http') === 0 ? DEF_API : lsGet('woApi')) || '';
 if (qs.get('api')) lsSet('woApi', qs.get('api'));
-let cur = null;
+let cur = [];
 async function call(a, data) {
   const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ a }, data || {})) });
   const j = await r.json();
@@ -48,36 +78,66 @@ async function call(a, data) {
   return j;
 }
 function esc(s) { return String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-async function load() {
-  const wo = document.getElementById('woIn').value.trim().toUpperCase();
-  const only = document.getElementById('onlyIn').value.split(/[,，\s]+/).map(Number).filter(x => x > 0);
-  const out = document.getElementById('out'); const e = document.getElementById('err');
-  out.innerHTML = ''; e.textContent = '';
-  if (!wo) return;
+function note(e, m) { document.getElementById('err').textContent = e || ''; document.getElementById('msg').textContent = m || ''; }
+function setPaper() {
+  const v = document.getElementById('paper').value;
+  document.body.className = v; lsSet('woPaper', v);
+  document.getElementById('pageCss').textContent = v === 'a5x1' ? '@page { size: A5 landscape; margin: 6mm; }' : '@page { size: A5 portrait; margin: 6mm; }';
+  if (cur.length) load(cur.map(L => L.no));
+}
+async function loadUnprinted() {
+  note('', '讀取中…');
   try {
-    cur = (await call('labels', { wo })).label;
-    const total = cur.boxes.length;
-    cur.boxes.filter(b => !only.length || only.includes(b.seq)).forEach(b => {
-      const d = document.createElement('div'); d.className = 'lb';
-      d.innerHTML = '<div><div class="name">' + esc(cur.itemName) + '</div>' +
-        '<div class="seq">第 ' + b.seq + ' / ' + total + ' 箱' + (cur.rush === '是' ? '<span class="rush">急</span>' : '') + '</div>' +
-        '<div class="qty">本箱 ' + b.qty + ' ' + esc(cur.unit) + '</div>' +
-        '<div class="meta">' + esc(cur.no) + '　' + esc(cur.item) + '<br>' +
-        esc(cur.wcName) + '　→ ' + esc(cur.wh || '') + (cur.needCtr ? '（' + esc(cur.needCtr) + '）' : '') +
-        (cur.cust ? '　' + esc(cur.cust) : '') + '<br>交期 ' + esc(cur.due || '—') + '　' + esc(cur.pack || '') + '</div></div>' +
-        '<div class="qr"><div class="q"></div><small>' + esc(b.no) + '</small></div>';
-      out.appendChild(d);
-      new QRCode(d.querySelector('.q'), { text: b.no, width: 120, height: 120, correctLevel: QRCode.CorrectLevel.M });
+    const list = (await call('unprinted')).wos;
+    const p = document.getElementById('pick');
+    if (!list.length) { p.innerHTML = ''; note('', '沒有未印標籤的工單'); return; }
+    p.innerHTML = '<table><tr><th><input type="checkbox" id="all" checked onchange="document.querySelectorAll(\'.pk\').forEach(c => c.checked = this.checked)"></th>' +
+      '<th>工單號</th><th>品名</th><th>數量</th><th>箱數</th><th>交期</th><th>目的</th></tr>' +
+      list.map(w => '<tr><td><input type="checkbox" class="pk" value="' + esc(w.no) + '" checked></td><td>' + esc(w.no) + (w.rush === '是' ? ' <b>急</b>' : '') +
+        '</td><td>' + esc(w.itemName) + '</td><td>' + w.qty + '</td><td>' + w.boxes + '</td><td>' + esc(w.due) + '</td><td>' + esc(w.wh) + '</td></tr>').join('') +
+      '</table><p><button onclick="loadPicked()">產生勾選工單的標籤</button></p>';
+    note('', '共 ' + list.length + ' 張工單未印標籤');
+  } catch (x) { note(x.message); }
+}
+function loadPicked() { load([...document.querySelectorAll('.pk:checked')].map(c => c.value)); }
+function loadTyped() { load(document.getElementById('woIn').value.toUpperCase().split(/[,，\s]+/).filter(x => x)); }
+async function load(wos) {
+  const out = document.getElementById('out'); out.innerHTML = ''; cur = [];
+  if (!wos.length) return note('請選工單');
+  note('', '產生中…');
+  try {
+    cur = (await call('labelsMulti', { wos })).labels;
+    let n = 0;
+    cur.forEach(L => {
+      const total = L.boxes.length;
+      L.boxes.forEach(b => {
+        const d = document.createElement('div'); d.className = 'lb';
+        d.innerHTML = '<div><div class="name">' + esc(L.itemName) + '</div>' +
+          '<div class="seq">第 ' + b.seq + ' / ' + total + ' 箱' + (L.rush === '是' ? '<span class="rush">急</span>' : '') + '</div>' +
+          '<div class="qty">本箱 ' + b.qty + ' ' + esc(L.unit) + '</div>' +
+          '<div class="meta">' + esc(L.no) + '　' + esc(L.item) + '<br>' + esc(L.wcName) + '　→ ' + esc(L.wh || '') +
+          (L.needCtr ? '（' + esc(L.needCtr) + '）' : '') + (L.cust ? '　' + esc(L.cust) : '') +
+          '<br>交期 ' + esc(L.due || '—') + '　' + esc(L.pack || '') + '</div></div>' +
+          '<div class="qr"><div class="q"></div><small>' + esc(b.no) + '</small></div>';
+        out.appendChild(d);
+        const big = document.body.className === 'a5x1';
+        new QRCode(d.querySelector('.q'), { text: b.no, width: big ? 220 : 150, height: big ? 220 : 150, correctLevel: QRCode.CorrectLevel.M });
+        n++;
+      });
     });
-  } catch (x) { e.textContent = x.message; }
+    const bad = cur.filter(L => L.err).map(L => L.no + '：' + L.err);
+    note(bad.join('；'), '共 ' + cur.length + ' 張工單、' + n + ' 張標籤，確認後按「列印」');
+  } catch (x) { note(x.message); }
 }
 async function doPrint() {
-  if (!cur) return;
+  if (!cur.length) return note('請先產生標籤');
   window.print();
-  try { await call('printed', { wo: cur.no }); } catch (x) {}
+  try { await call('printed', { wo: cur.map(L => L.no).join(',') }); note('', '已標記「標籤已列印」'); } catch (x) {}
 }
+document.getElementById('paper').value = lsGet('woPaper') || 'a5x1';
+setPaper();
 const PRE_WO = qs.get('wo') || '';
-if (PRE_WO) { document.getElementById('woIn').value = PRE_WO; load(); }
+if (PRE_WO) { document.getElementById('woIn').value = PRE_WO; loadTyped(); }
 </script>
 </body>
 </html>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>工單箱標籤</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+  @page { size: A4; margin: 8mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+  .bar { padding: 12px; background: #f3f4f6; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .bar input { font-size: 18px; padding: 8px; width: 220px; }
+  .bar button { font-size: 18px; padding: 8px 16px; }
+  #err { color: #b91c1c; }
+  .sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; padding: 4mm; }
+  .lb { border: 1.5px solid #000; height: 66mm; padding: 4mm; display: grid; grid-template-columns: 1fr 32mm; gap: 3mm; break-inside: avoid; page-break-inside: avoid; }
+  .lb .name { font-size: 17pt; font-weight: 700; line-height: 1.2; max-height: 3.6em; overflow: hidden; }
+  .lb .seq { font-size: 26pt; font-weight: 800; margin-top: 2mm; }
+  .lb .qty { font-size: 16pt; font-weight: 700; }
+  .lb .meta { font-size: 10pt; line-height: 1.45; margin-top: 1mm; }
+  .lb .qr { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+  .lb .qr small { font-size: 8pt; margin-top: 1mm; word-break: break-all; text-align: center; }
+  .rush { display: inline-block; border: 2px solid #000; padding: 0 4px; font-size: 12pt; font-weight: 800; margin-left: 4px; }
+  @media print { .bar { display: none; } .sheet { padding: 0; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  工單號 <input id="woIn" placeholder="WO-2612-0001">
+  只印第 <input id="onlyIn" style="width:70px" placeholder="全部"> 箱
+  <button onclick="load()">產生標籤</button>
+  <button onclick="doPrint()">列印</button>
+  <span id="err"></span>
+</div>
+<div id="out" class="sheet"></div>
+<script>
+const qs = new URLSearchParams(location.search);
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+const DEF_API = 'https://script.google.com/macros/s/AKfycbxbcPRVgSIwXeBWqJx7U1tiYcGq8jK9wIewowMxEC22rUKPC-fWUbN2HkdG1xnwIpr_/exec';
+const API = qs.get('api') || (DEF_API.indexOf('http') === 0 ? DEF_API : lsGet('woApi')) || '';
+if (qs.get('api')) lsSet('woApi', qs.get('api'));
+let cur = null;
+async function call(a, data) {
+  const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ a }, data || {})) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.msg || '發生錯誤');
+  return j;
+}
+function esc(s) { return String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+async function load() {
+  const wo = document.getElementById('woIn').value.trim().toUpperCase();
+  const only = document.getElementById('onlyIn').value.split(/[,，\s]+/).map(Number).filter(x => x > 0);
+  const out = document.getElementById('out'); const e = document.getElementById('err');
+  out.innerHTML = ''; e.textContent = '';
+  if (!wo) return;
+  try {
+    cur = (await call('labels', { wo })).label;
+    const total = cur.boxes.length;
+    cur.boxes.filter(b => !only.length || only.includes(b.seq)).forEach(b => {
+      const d = document.createElement('div'); d.className = 'lb';
+      d.innerHTML = '<div><div class="name">' + esc(cur.itemName) + '</div>' +
+        '<div class="seq">第 ' + b.seq + ' / ' + total + ' 箱' + (cur.rush === '是' ? '<span class="rush">急</span>' : '') + '</div>' +
+        '<div class="qty">本箱 ' + b.qty + ' ' + esc(cur.unit) + '</div>' +
+        '<div class="meta">' + esc(cur.no) + '　' + esc(cur.item) + '<br>' +
+        esc(cur.wcName) + '　→ ' + esc(cur.wh || '') + (cur.needCtr ? '（' + esc(cur.needCtr) + '）' : '') +
+        (cur.cust ? '　' + esc(cur.cust) : '') + '<br>交期 ' + esc(cur.due || '—') + '　' + esc(cur.pack || '') + '</div></div>' +
+        '<div class="qr"><div class="q"></div><small>' + esc(b.no) + '</small></div>';
+      out.appendChild(d);
+      new QRCode(d.querySelector('.q'), { text: b.no, width: 120, height: 120, correctLevel: QRCode.CorrectLevel.M });
+    });
+  } catch (x) { e.textContent = x.message; }
+}
+async function doPrint() {
+  if (!cur) return;
+  window.print();
+  try { await call('printed', { wo: cur.no }); } catch (x) {}
+}
+const PRE_WO = qs.get('wo') || '';
+if (PRE_WO) { document.getElementById('woIn').value = PRE_WO; load(); }
+</script>
+</body>
+</html>

@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>鑫鉝 報工</title>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; background: #f3f4f6; color: #111; font-size: 20px; }
+  header { background: #1e3a5f; color: #fff; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+  header b { font-size: 22px; }
+  header small { font-size: 16px; opacity: .85; }
+  main { max-width: 720px; margin: 0 auto; padding: 16px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  h2 { margin: 0 0 12px; font-size: 24px; }
+  #reader { width: 100%; max-width: 480px; margin: 0 auto; }
+  button { font-size: 22px; padding: 14px 18px; border-radius: 10px; border: 0; background: #e5e7eb; cursor: pointer; }
+  button.main { background: #1d4ed8; color: #fff; width: 100%; font-size: 26px; padding: 18px; }
+  button.ok { background: #15803d; color: #fff; }
+  button:disabled { opacity: .5; }
+  input, select { font-size: 22px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 10px; width: 100%; }
+  .row { display: flex; gap: 10px; align-items: center; margin: 10px 0; }
+  .row > * { flex: 1; }
+  .big { font-size: 28px; font-weight: 700; }
+  .muted { color: #6b7280; font-size: 17px; }
+  .num { display: flex; align-items: center; gap: 8px; }
+  .num button { width: 64px; font-size: 30px; padding: 10px 0; }
+  .num input { text-align: center; font-size: 32px; font-weight: 700; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { padding: 10px 14px; border-radius: 999px; background: #e5e7eb; font-size: 20px; }
+  .chip.on { background: #1d4ed8; color: #fff; }
+  .err { background: #fee2e2; color: #991b1b; padding: 12px; border-radius: 10px; margin-bottom: 12px; }
+  .done { text-align: center; }
+  .done .big { color: #15803d; font-size: 36px; }
+  .hide { display: none; }
+  .list button { width: 100%; text-align: left; margin-bottom: 8px; font-size: 19px; }
+</style>
+</head>
+<body>
+<header><b>報工</b><small id="hdr"></small></header>
+<main>
+  <div id="msg" class="err hide"></div>
+
+  <section id="s1" class="card">
+    <h2>① 掃工作證</h2>
+    <div class="row"><input id="empIn" placeholder="或輸入員工編號，例 B33"><button onclick="goEmp(empIn.value)">確定</button></div>
+  </section>
+
+  <section id="s2" class="card hide">
+    <h2>② 掃這箱的標籤</h2>
+    <div class="muted" id="who"></div>
+    <div class="row"><input id="codeIn" placeholder="或輸入箱號／工單號"><button onclick="goCode(codeIn.value)">確定</button></div>
+    <div class="row"><button onclick="noWo()">沒有工單（直接選品號）</button><button onclick="restart()">換人</button></div>
+  </section>
+
+  <section id="s2b" class="card hide">
+    <h2>選品號（補庫存）</h2>
+    <div class="row"><input id="itemQ" placeholder="輸入關鍵字，例 立柱 銀白"><button onclick="findItems()">找</button></div>
+    <div id="itemList" class="list"></div>
+    <button onclick="show('s2')">返回</button>
+  </section>
+
+  <section id="s3" class="card hide">
+    <h2>③ 確認數量</h2>
+    <div class="big" id="itName"></div>
+    <div class="muted" id="itSub"></div>
+    <p>良品數</p>
+    <div class="num"><button onclick="step('good',-1)">−</button><input id="good" type="number" inputmode="numeric"><button onclick="step('good',1)">＋</button></div>
+    <p>不良數</p>
+    <div class="num"><button onclick="step('bad',-1)">−</button><input id="bad" type="number" inputmode="numeric" value="0" oninput="badChg()"><button onclick="step('bad',1)">＋</button></div>
+    <div id="reasonBox" class="hide">
+      <p>不良原因</p>
+      <div class="chips" id="reasons"></div>
+      <input id="reasonOther" class="hide" placeholder="其他原因">
+    </div>
+    <p>工作中心</p>
+    <select id="wcSel"></select>
+    <p>一起做的人（點選增減）</p>
+    <div class="chips" id="crew"></div>
+    <div class="row"><input id="addIn" placeholder="輸入員工編號加人"><button onclick="addMember(addIn.value)">加入</button></div>
+    <button class="muted" onclick="scanMember()">掃別人的工作證加人</button>
+    <p></p>
+    <button class="main" id="btnSubmit" onclick="submitRp()">送出</button>
+    <p></p>
+    <button onclick="show('s2')">取消</button>
+  </section>
+
+  <section id="s4" class="card done hide">
+    <div class="big">✓ 已送出</div>
+    <p id="doneTxt"></p>
+    <button class="main" onclick="nextBox()">同一組，報下一箱</button>
+    <p></p>
+    <button onclick="restart()">換人</button>
+  </section>
+
+  <div id="reader"></div>
+
+  <section class="card">
+    <div class="muted">這台平板的工作中心</div>
+    <select id="tabWc" onchange="lsSet('woTabWc', this.value)"></select>
+  </section>
+</main>
+
+<script>
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+const DEF_API = 'https://script.google.com/macros/s/AKfycbxbcPRVgSIwXeBWqJx7U1tiYcGq8jK9wIewowMxEC22rUKPC-fWUbN2HkdG1xnwIpr_/exec', qsApi = new URLSearchParams(location.search).get('api');
+const API = qsApi || (DEF_API.indexOf('http') === 0 ? DEF_API : lsGet('woApi')) || '';
+if (qsApi) lsSet('woApi', qsApi);
+const REASONS = ['刮傷', '尺寸不符', '孔位錯', '其他'];
+let leader = null, ctx = null, crew = [], wcs = [], reason = '', scanner = null, scanMode = '', busy = false;
+
+async function call(a, data) {
+  const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ a }, data || {})) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.msg || '發生錯誤');
+  return j;
+}
+function err(t) { const m = document.getElementById('msg'); m.textContent = t; m.classList.toggle('hide', !t); if (t) window.scrollTo(0, 0); }
+function show(id) {
+  ['s1', 's2', 's2b', 's3', 's4'].forEach(s => document.getElementById(s).classList.toggle('hide', s !== id));
+  if (id === 's1') startScan('emp'); else if (id === 's2') startScan('code'); else stopScan();
+}
+async function startScan(mode) {
+  scanMode = mode;
+  if (typeof Html5Qrcode === 'undefined') return;
+  if (!scanner) scanner = new Html5Qrcode('reader');
+  if (scanner.isScanning) return;
+  try {
+    await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: 260 }, onScan);
+  } catch (e) { /* 沒有相機就用輸入 */ }
+}
+async function stopScan() { if (scanner && scanner.isScanning) { try { await scanner.stop(); } catch (e) {} } }
+let lastScan = '', lastAt = 0;
+function onScan(t) {
+  t = t.trim();
+  if (t === lastScan && Date.now() - lastAt < 3000) return;
+  lastScan = t; lastAt = Date.now();
+  if (scanMode === 'emp') goEmp(t);
+  else if (scanMode === 'code') goCode(t);
+  else if (scanMode === 'member') { addMember(t); stopScan(); }
+}
+
+async function goEmp(code) {
+  if (!code || busy) return; busy = true; err('');
+  try {
+    leader = (await call('emp', { code })).emp;
+    const c = (await call('crew', { leader: leader.no })).crew;
+    crew = c.length ? c.map(m => Object.assign({ on: true }, m)) : [{ no: leader.no, name: leader.name, on: true }];
+    if (!crew.find(m => m.no === leader.no)) crew.unshift({ no: leader.no, name: leader.name, on: true });
+    document.getElementById('who').textContent = '報工人：' + leader.name + '（' + leader.no + '）';
+    document.getElementById('hdr').textContent = leader.name;
+    document.getElementById('empIn').value = '';
+    show('s2');
+  } catch (e) { err(e.message); } finally { busy = false; }
+}
+
+async function goCode(code) {
+  code = (code || '').trim().toUpperCase();
+  if (!code || busy) return; busy = true; err('');
+  try {
+    if (/^WO-\d{4}-\d{4}-\d+$/.test(code)) {
+      const b = (await call('box', { code })).box;
+      if (b.status !== '未完工') throw new Error('這箱已經報過工了（' + b.status + '）');
+      ctx = { box: b.no, wo: b.wo, item: b.item, itemName: b.itemName, qty: b.qty, wc: b.wc,
+        sub: b.wo + '　第 ' + b.seq + ' / ' + b.total + ' 箱　本箱 ' + b.qty };
+    } else if (/^WO-\d{4}-\d{4}$/.test(code)) {
+      const w = (await call('wo', { code })).wo;
+      const left = Math.max(0, w.qty - w.done);
+      ctx = { wo: w.no, item: w.item, itemName: w.itemName, qty: left, wc: w.wc,
+        sub: w.no + '　計劃 ' + w.qty + '　已完工 ' + w.done };
+    } else throw new Error('看不懂這個條碼：' + code);
+    document.getElementById('codeIn').value = '';
+    openConfirm();
+  } catch (e) { err(e.message); } finally { busy = false; }
+}
+
+function noWo() { show('s2b'); document.getElementById('itemQ').focus(); }
+async function findItems() {
+  err('');
+  const q = document.getElementById('itemQ').value;
+  const box = document.getElementById('itemList');
+  box.innerHTML = '找…';
+  try {
+    const items = (await call('items', { q })).items;
+    box.innerHTML = '';
+    if (!items.length) box.textContent = '找不到，換個關鍵字';
+    items.forEach(it => {
+      const b = document.createElement('button');
+      b.textContent = it.name + '　' + it.no;
+      b.onclick = () => { ctx = { item: it.no, itemName: it.name, qty: '', wc: '', sub: it.no + '（沒有工單）' }; openConfirm(); };
+      box.appendChild(b);
+    });
+  } catch (e) { box.innerHTML = ''; err(e.message); }
+}
+
+function openConfirm() {
+  document.getElementById('itName').textContent = ctx.itemName;
+  document.getElementById('itSub').textContent = ctx.sub;
+  document.getElementById('good').value = ctx.qty;
+  document.getElementById('bad').value = 0;
+  reason = ''; badChg(); drawReasons();
+  const sel = document.getElementById('wcSel');
+  sel.value = ctx.wc || lsGet('woTabWc') || leader.wc || '';
+  sel.disabled = !!ctx.wo && !!ctx.wc;
+  drawCrew();
+  show('s3');
+}
+function step(id, d) { const el = document.getElementById(id); el.value = Math.max(0, (Number(el.value) || 0) + d); if (id === 'bad') badChg(); }
+function badChg() { document.getElementById('reasonBox').classList.toggle('hide', !(Number(document.getElementById('bad').value) > 0)); }
+function drawReasons() {
+  const el = document.getElementById('reasons'); el.innerHTML = '';
+  REASONS.forEach(r => {
+    const c = document.createElement('span'); c.className = 'chip' + (reason === r ? ' on' : ''); c.textContent = r;
+    c.onclick = () => { reason = r; drawReasons(); document.getElementById('reasonOther').classList.toggle('hide', r !== '其他'); };
+    el.appendChild(c);
+  });
+}
+function drawCrew() {
+  const el = document.getElementById('crew'); el.innerHTML = '';
+  crew.forEach(m => {
+    const c = document.createElement('span'); c.className = 'chip' + (m.on ? ' on' : ''); c.textContent = m.name;
+    c.onclick = () => { if (m.no === leader.no) return; m.on = !m.on; drawCrew(); };
+    el.appendChild(c);
+  });
+}
+async function addMember(code) {
+  code = (code || '').trim().toUpperCase(); if (!code) return; err('');
+  try {
+    const e = (await call('emp', { code })).emp;
+    const ex = crew.find(m => m.no === e.no);
+    if (ex) ex.on = true; else crew.push({ no: e.no, name: e.name, on: true });
+    document.getElementById('addIn').value = '';
+    drawCrew();
+  } catch (x) { err(x.message); }
+}
+function scanMember() { startScan('member'); }
+
+async function submitRp() {
+  if (busy) return; err('');
+  const good = Number(document.getElementById('good').value) || 0;
+  const bad = Number(document.getElementById('bad').value) || 0;
+  if (good + bad <= 0) return err('請填數量');
+  let rs = '';
+  if (bad > 0) {
+    rs = reason === '其他' ? (document.getElementById('reasonOther').value.trim() || '其他') : reason;
+    if (!rs) return err('有不良，請選原因');
+  }
+  const wc = document.getElementById('wcSel').value;
+  if (!wc) return err('請選工作中心');
+  busy = true; const btn = document.getElementById('btnSubmit'); btn.disabled = true; btn.textContent = '送出中…';
+  try {
+    const r = (await call('submit', { leader: leader.no, members: crew.filter(m => m.on).map(m => ({ no: m.no })),
+      wc, box: ctx.box || '', wo: ctx.box ? '' : (ctx.wo || ''), item: ctx.item, itemName: ctx.itemName,
+      good, bad, reason: rs })).rp;
+    document.getElementById('doneTxt').textContent = r.itemName + '　良品 ' + r.good + (r.bad ? '　不良 ' + r.bad : '') + '　（' + r.no + '）';
+    show('s4');
+  } catch (e) { err(e.message); } finally { busy = false; btn.disabled = false; btn.textContent = '送出'; }
+}
+function nextBox() { ctx = null; show('s2'); }
+function restart() { leader = null; ctx = null; crew = []; document.getElementById('hdr').textContent = ''; show('s1'); }
+
+(async function init() {
+  if (!API) return err('網址缺 api 參數，請找系統管理員');
+  try {
+    wcs = (await call('wcs')).wcs;
+    ['wcSel', 'tabWc'].forEach(id => {
+      const s = document.getElementById(id);
+      s.innerHTML = '<option value="">— 選擇 —</option>' + wcs.map(w => '<option value="' + w.no + '">' + w.name + '（' + w.site + '）</option>').join('');
+    });
+    document.getElementById('tabWc').value = lsGet('woTabWc') || '';
+  } catch (e) { err(e.message); }
+  show('s1');
+  document.getElementById('itemQ').addEventListener('keydown', e => { if (e.key === 'Enter') findItems(); });
+  document.getElementById('empIn').addEventListener('keydown', e => { if (e.key === 'Enter') goEmp(e.target.value); });
+  document.getElementById('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') goCode(e.target.value); });
+})();
+</script>
+</body>
+</html>

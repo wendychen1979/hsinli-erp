@@ -23,6 +23,17 @@ main{padding:14px 16px}
 .tin{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:17px;margin:8px 0}
 .btn{width:100%;height:48px;border:0;border-radius:10px;background:var(--go);color:#fff;font:600 17px system-ui;margin-top:6px}
 .spin{width:36px;height:36px;margin:40px auto;border:4px solid var(--line);border-top-color:var(--go);border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+.rk{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;width:100%;text-align:left;font:inherit;color:inherit}
+.rk .no{font:700 26px system-ui;min-width:48px;text-align:center}.rk .t{flex:1}.rk .t small{display:block;color:var(--mute);font-size:13px}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:9px;background:#e3f7ea;color:#05803c}.tag.w{background:#fff3e2;color:#b45f00}
+.row{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.row .t{flex:1}.row .t small{display:block;color:var(--mute);font-size:13px}.row b.n{font-size:22px;min-width:34px;text-align:center}
+.pm{width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:#fff;font:700 24px system-ui;color:var(--ink)}
+.pm.add{background:var(--go);color:#fff;border-color:var(--go)}
+.h2{font-weight:700;margin:16px 0 8px}.big{font:800 64px/1 system-ui;text-align:center;margin:4px 0}
+.btn.s{background:#fff;color:var(--ink);border:1px solid var(--line)}.btn.r{background:#fff;color:var(--bad);border:1px solid var(--bad)}
+.chips{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.chips button{height:52px;border:1px solid var(--line);border-radius:10px;background:#fff;font:600 16px system-ui}
+.back{border:0;background:none;color:var(--go);font:600 16px system-ui;padding:0 0 8px}
 </style>
 </head>
 <body>
@@ -38,7 +49,7 @@ const CONFIG = {
 // 動作清單：perm＝需要的 LINE權限（空白＝所有綁定的人）；go＝點了之後；ready＝false 顯示「準備中」
 const OPS = [
   { key:'st',   icon:'📋', name:'盤點',         sub:'掃盤點單／拍照',   perm:'',         go:() => location.href = 'st.html?st=list', ready:true },
-  { key:'rack', icon:'🛒', name:'裝架',         sub:'箱子上架',         perm:'裝架',     ready:false },
+  { key:'rack', icon:'🛒', name:'裝架',         sub:'箱子上架',         perm:'裝架',     go:() => rkHome(), ready:true },
   { key:'ship', icon:'🚚', name:'出車清單拍照', sub:'台南→榮和',        perm:'確認出車', ready:false },
   { key:'recv', icon:'📦', name:'榮和點收',     sub:'到貨拍照點收',     perm:'榮和點收', ready:false },
   { key:'gr',   icon:'🧾', name:'進貨驗收',     sub:'',                 perm:'進貨驗收', ready:false },
@@ -80,6 +91,57 @@ document.addEventListener('click', async e => {
     if (!r.ok) return vBind(r.msg); load();
   }
 });
+
+/* ---------- 裝架 ---------- */
+let RK = null, BUSY = false;
+function title(t, sub){ document.querySelector('h1').textContent = t; if (sub !== undefined) $('sub').textContent = sub; }
+function err(m){ $('main').insertAdjacentHTML('afterbegin', `<div class="card err">${esc(m)}</div>`); window.scrollTo(0,0); }
+async function call(action, data){ if (BUSY) return null; BUSY = true;
+  try { const r = await api(action, data); if (!r.ok) { err(r.msg || '失敗'); return null; } return r; }
+  catch (x) { err('連線失敗：' + (x.message || x)); return null; } finally { BUSY = false; } }
+async function rkHome(){
+  title('裝架'); $('main').innerHTML = '<div class="spin"></div>';
+  const r = await call('rkHome'); if (!r) return;
+  RK = r;
+  $('main').innerHTML = `<button class="back" data-act="menu">‹ 現場作業</button>
+    <div class="card" style="color:var(--mute)">已完工、還沒上架、要送出去的箱：<b style="color:var(--ink)">${r.avail}</b> 箱</div>
+    <div class="h2">還沒出車的架</div>
+    ${r.racks.length ? r.racks.map(k => `<button class="rk" data-rack="${esc(k.no)}"><span class="no">${Number(k.no.slice(-2))}</span>
+      <span class="t">${esc(k.carrier)}・${k.boxes} 箱 <span class="tag ${k.status==='裝架中'?'w':''}">${esc(k.status)}</span><small>${esc(k.no)}</small></span>›</button>`).join('')
+      : '<div class="card" style="color:var(--mute)">目前沒有架</div>'}
+    <div class="h2">開新架（選載體）</div>
+    <div class="chips">${r.carriers.map(c => `<button data-new="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
+}
+function rkView(r){
+  RK = r; const k = r.rack, open = k.status === '裝架中';
+  title('裝架', k.no);
+  $('main').innerHTML = `<button class="back" data-act="rkhome">‹ 架清單</button>
+    <div class="card" style="text-align:center"><div style="color:var(--mute)">架上用麥克筆寫</div><div class="big">${Number(k.no.slice(-2))}</div>
+    <div>${esc(k.carrier)}・共 <b>${k.boxes}</b> 箱・<span class="tag ${open?'w':''}">${esc(k.status)}</span></div></div>
+    <div class="h2">這架上的箱</div>
+    ${r.on.length ? r.on.map(w => `<div class="row"><div class="t">${esc(w.name)}<small>${esc(w.wo)}・→ ${esc(w.whName)}・${w.qty}</small></div>
+      ${open?`<button class="pm" data-mv="-1" data-wo="${esc(w.wo)}">－</button>`:''}<b class="n">${w.n}</b></div>`).join('')
+      : '<div class="card" style="color:var(--mute)">還沒有箱</div>'}
+    ${open ? `<div class="h2">可上架（已完工）</div>
+    ${r.avail.length ? r.avail.map(w => `<div class="row"><div class="t">${w.rush?'<span class="tag w">急</span> ':''}${esc(w.name)}<small>${esc(w.wo)}・→ ${esc(w.whName||w.wh)}・剩 ${w.n} 箱</small></div>
+      ${w.n>1?`<button class="pm" data-mv="${w.n}" data-wo="${esc(w.wo)}" style="width:auto;padding:0 10px;font-size:15px">全部</button>`:''}
+      <button class="pm add" data-mv="1" data-wo="${esc(w.wo)}">＋</button></div>`).join('')
+      : '<div class="card" style="color:var(--mute)">沒有可上架的箱</div>'}` : ''}
+    <div style="margin-top:16px">${open ? `<button class="btn" data-st="待出車">裝好了</button>` : k.status==='待出車' ? `<button class="btn s" data-st="裝架中">再打開修改</button>` : ''}
+    ${open && !k.boxes ? `<button class="btn r" data-act="rkdel">刪除這個空架</button>` : ''}</div>`;
+}
+async function rkOpen(no){ $('main').innerHTML = '<div class="spin"></div>'; const r = await call('rkRack', {no}); if (r) rkView(r); else rkHome(); }
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.act === 'menu') { title('現場作業'); load(); }
+  if (d.act === 'rkhome') rkHome();
+  if (d.rack) rkOpen(d.rack);
+  if (d.new) { if (!confirm('開一個新的「' + d.new + '」架？')) return; $('main').innerHTML = '<div class="spin"></div>'; const r = await call('rkNew', {carrier: d.new}); r ? rkView(r) : rkHome(); }
+  if (d.mv) { b.disabled = true; const r = await call('rkMove', {no: RK.rack.no, wo: d.wo, n: Number(d.mv)}); if (r) rkView(r); else b.disabled = false; }
+  if (d.st) { const r = await call('rkSet', {no: RK.rack.no, status: d.st}); if (r) d.st === '待出車' ? rkHome() : rkView(r); }
+  if (d.act === 'rkdel') { if (!confirm('刪除這個空架？')) return; const r = await call('rkDel', {no: RK.rack.no}); if (r) rkHome(); }
+});
+
 (async function boot(){
   try {
     await liff.init({liffId: CONFIG.LIFF_ID});

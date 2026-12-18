@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script>(function(){var q=new URLSearchParams(location.search);if(q.get('st')&&!q.get('liff.state'))location.replace('st.html'+location.search+location.hash);})();</script>
+<script>(function(){var q=new URLSearchParams(location.search);if(!q.get('liff.state')){if(q.get('ops'))location.replace('ops.html'+location.search+location.hash);else if(q.get('st'))location.replace('st.html'+location.search+location.hash);}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>鑫鉝 ERP</title>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>現場作業</title>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js" charset="utf-8"></script>
+<style>
+:root{--bg:#eef1f3;--card:#fff;--ink:#1b2226;--mute:#5f6b73;--line:#d9dfe3;--go:#06c755;--bad:#c8372d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Noto Sans TC",sans-serif}
+.app{max-width:560px;margin:0 auto;min-height:100vh}
+header{position:sticky;top:0;background:var(--bg);padding:12px 16px 8px;border-bottom:1px solid var(--line)}
+h1{font-size:19px;margin:0}.sub{font-size:14px;color:var(--mute)}
+main{padding:14px 16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.op{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:16px 10px;text-align:center;font:600 17px system-ui;color:var(--ink);min-height:112px}
+.op .i{display:block;font-size:34px;line-height:1.2;margin-bottom:6px}
+.op small{display:block;font-weight:400;font-size:13px;color:var(--mute);margin-top:2px}
+.op[disabled]{opacity:.45}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px}
+.err{border-color:var(--bad);color:var(--bad)}
+.tin{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:17px;margin:8px 0}
+.btn{width:100%;height:48px;border:0;border-radius:10px;background:var(--go);color:#fff;font:600 17px system-ui;margin-top:6px}
+.spin{width:36px;height:36px;margin:40px auto;border:4px solid var(--line);border-top-color:var(--go);border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="app">
+<header><h1>現場作業</h1><div class="sub" id="sub"></div></header>
+<main id="main"><div class="spin"></div></main>
+</div>
+<script>
+const CONFIG = {
+  LIFF_ID: '2010345991-LOgTnBvD',
+  GAS_URL: 'https://script.google.com/macros/s/AKfycbwE_JCeDRDq9aaNR5nh_v-qCanMV_0E5oT8PX6qalYFq5_Bo2h1D8SLVwvk9pIPe7tOUA/exec',
+};
+// 動作清單：perm＝需要的 LINE權限（空白＝所有綁定的人）；go＝點了之後；ready＝false 顯示「準備中」
+const OPS = [
+  { key:'st',   icon:'📋', name:'盤點',         sub:'掃盤點單／拍照',   perm:'',         go:() => location.href = 'st.html?st=list', ready:true },
+  { key:'rack', icon:'🛒', name:'裝架',         sub:'箱子上架',         perm:'裝架',     ready:false },
+  { key:'ship', icon:'🚚', name:'出車清單拍照', sub:'台南→榮和',        perm:'確認出車', ready:false },
+  { key:'recv', icon:'📦', name:'榮和點收',     sub:'到貨拍照點收',     perm:'榮和點收', ready:false },
+  { key:'gr',   icon:'🧾', name:'進貨驗收',     sub:'',                 perm:'進貨驗收', ready:false },
+  { key:'wo',   icon:'🔧', name:'報工',         sub:'',                 perm:'報工',     ready:false },
+];
+let ID_TOKEN = '';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(action, data){
+  const r = await fetch(CONFIG.GAS_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body: JSON.stringify(Object.assign({action, idToken: ID_TOKEN}, data || {}))});
+  return r.json();
+}
+function vBind(msg){
+  $('main').innerHTML = (msg?`<div class="card err">${esc(msg)}</div>`:'') + `<div class="card"><b>第一次使用，請綁定員工編號</b>
+    <input class="tin" id="bEmp" placeholder="員工編號"><input class="tin" id="bCode" placeholder="驗證碼" inputmode="numeric">
+    <button class="btn" data-act="bind">綁定</button></div>`;
+}
+function vMenu(r){
+  $('sub').textContent = r.me.id + ' ' + r.me.name;
+  const mine = OPS.filter(o => !o.perm || r.perms.indexOf(o.perm) >= 0);
+  $('main').innerHTML = `<div class="grid">${mine.map(o => `<button class="op" data-op="${o.key}" ${o.ready?'':'disabled'}>
+    <span class="i">${o.icon}</span>${esc(o.name)}<small>${o.ready?esc(o.sub):'準備中'}</small></button>`).join('')}</div>`;
+}
+async function load(){
+  $('main').innerHTML = '<div class="spin"></div>';
+  try {
+    const r = await api('opsMenu');
+    if (r.needBind) return vBind();
+    if (!r.ok) { $('main').innerHTML = `<div class="card err">${esc(r.msg)}</div>`; return; }
+    vMenu(r);
+  } catch (x) { $('main').innerHTML = `<div class="card err">連線失敗：${esc(x.message||x)}</div>`; }
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.op) { const o = OPS.find(x => x.key === b.dataset.op); if (o && o.ready && o.go) o.go(); return; }
+  if (b.dataset.act === 'bind') {
+    const r = await api('bind', {empId: $('bEmp').value.trim().toUpperCase(), code: $('bCode').value.trim()});
+    if (!r.ok) return vBind(r.msg); load();
+  }
+});
+(async function boot(){
+  try {
+    await liff.init({liffId: CONFIG.LIFF_ID});
+    if (!liff.isLoggedIn()) { liff.login({redirectUri: location.href}); return; }
+    ID_TOKEN = liff.getIDToken();
+    load();
+  } catch (x) { $('main').innerHTML = `<div class="card err">無法開啟：${esc(x.message||x)}</div>`; }
+})();
+</script>
+</body>
+</html>

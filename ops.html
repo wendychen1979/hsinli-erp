@@ -34,6 +34,14 @@ main{padding:14px 16px}
 .btn.s{background:#fff;color:var(--ink);border:1px solid var(--line)}.btn.r{background:#fff;color:var(--bad);border:1px solid var(--bad)}
 .chips{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.chips button{height:52px;border:1px solid var(--line);border-radius:10px;background:#fff;font:600 16px system-ui}
 .back{border:0;background:none;color:var(--go);font:600 16px system-ui;padding:0 0 8px}
+.wk3{display:grid;gap:12px;margin-top:12px}.wk3 button{height:76px;border-radius:14px;border:0;font:700 22px system-ui;color:#fff}
+.b1{background:#06c755}.b2{background:#e5484d}.b3{background:#1d4ed8}
+.cur{background:#fff8e6;border:1px solid #f0c36d;border-radius:12px;padding:12px;margin-bottom:6px}.cur b{font-size:18px}
+.ok{background:#e3f7ea;border:1px solid #06c755;border-radius:12px;padding:14px;margin-bottom:10px;font-size:17px}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.choice button{height:60px;border-radius:12px;border:2px solid var(--line);background:#fff;font:700 19px system-ui}
+.choice button.on{border-color:#1d4ed8;background:#e8efff;color:#1d4ed8}
+.numrow{display:flex;align-items:center;gap:10px;margin:10px 0}.numrow input{flex:1;height:60px;font:700 30px system-ui;text-align:center;border:1px solid var(--line);border-radius:12px}
+.numrow button{width:60px;height:60px;border-radius:12px;border:1px solid var(--line);background:#fff;font:700 28px system-ui}
 </style>
 </head>
 <body>
@@ -53,7 +61,7 @@ const OPS = [
   { key:'ship', icon:'🚚', name:'出車清單拍照', sub:'台南→榮和',        perm:'確認出車', ready:false },
   { key:'recv', icon:'📦', name:'榮和點收',     sub:'到貨拍照點收',     perm:'榮和點收', ready:false },
   { key:'gr',   icon:'🧾', name:'進貨驗收',     sub:'',                 perm:'進貨驗收', ready:false },
-  { key:'wo',   icon:'🔧', name:'報工',         sub:'',                 perm:'報工',     ready:false },
+  { key:'wo',   icon:'🔧', name:'報工',         sub:'開始／結束／完工', perm:'報工',     go:() => wkHome(), ready:true },
 ];
 let ID_TOKEN = '';
 const $ = id => document.getElementById(id);
@@ -68,7 +76,9 @@ function vBind(msg){
     <input class="tin" id="bEmp" placeholder="員工編號"><input class="tin" id="bCode" placeholder="驗證碼" inputmode="numeric">
     <button class="btn" data-act="bind">綁定</button></div>`;
 }
+let ME = null;
 function vMenu(r){
+  ME = r.me;
   $('sub').textContent = r.me.id + ' ' + r.me.name;
   const mine = OPS.filter(o => !o.perm || r.perms.indexOf(o.perm) >= 0);
   $('main').innerHTML = `<div class="grid">${mine.map(o => `<button class="op" data-op="${o.key}" ${o.ready?'':'disabled'}>
@@ -140,6 +150,77 @@ document.addEventListener('click', async e => {
   if (d.mv) { b.disabled = true; const r = await call('rkMove', {no: RK.rack.no, wo: d.wo, n: Number(d.mv)}); if (r) rkView(r); else b.disabled = false; }
   if (d.st) { const r = await call('rkSet', {no: RK.rack.no, status: d.st}); if (r) d.st === '待出車' ? rkHome() : rkView(r); }
   if (d.act === 'rkdel') { if (!confirm('刪除這個空架？')) return; const r = await call('rkDel', {no: RK.rack.no}); if (r) rkHome(); }
+});
+
+/* ---------- 報工 v2：開始／結束／工單完工（後端＝生產 GAS） ---------- */
+const PROD_API = 'https://script.google.com/macros/s/AKfycbxbcPRVgSIwXeBWqJx7U1tiYcGq8jK9wIewowMxEC22rUKPC-fWUbN2HkdG1xnwIpr_/exec';
+let WF = null;
+async function prod(a, data){ if (BUSY) return null; BUSY = true;
+  try { const r = await (await fetch(PROD_API, {method:'POST', body: JSON.stringify(Object.assign({a, emp: ME.id, mode: 'LINE'}, data || {}))})).json();
+    if (!r.ok) { err(r.msg || '失敗'); return null; } return r.r; }
+  catch (x) { err('連線失敗：' + (x.message || x)); return null; } finally { BUSY = false; } }
+const hm = s => String(s || '').replace(/^\d{4}\//, '').slice(0, 11);
+function curHtml(o){ return o ? `<div class="cur">正在做：<b>${esc(o.itemName || o.item)}</b><div style="font-size:14px;color:var(--mute)">${esc(o.wo || o.item)}・開始 ${esc(hm(o.start))}</div></div>`
+  : '<div class="card" style="color:var(--mute)">目前沒有進行中的報工</div>'; }
+async function scanCode(){
+  try { if (liff.isApiAvailable && liff.isApiAvailable('scanCodeV2')) { const r = await liff.scanCodeV2(); return (r && r.value || '').trim(); } } catch (x) {}
+  return (prompt('掃不到的話，輸入工單號或品號') || '').trim();
+}
+async function wkHome(msg){
+  title('報工', ME.id + ' ' + ME.name); $('main').innerHTML = '<div class="spin"></div>';
+  const r = await prod('wkStatus'); if (!r) return;
+  $('main').innerHTML = `<button class="back" data-act="menu">‹ 現場作業</button>${msg || ''}${curHtml(r.open)}
+    <div class="wk3"><button class="b1" data-wk="start">▶ 報工開始</button><button class="b2" data-wk="end">■ 報工結束</button><button class="b3" data-wk="finish">✔ 工單完工</button></div>
+    <p style="font-size:14px;color:var(--mute)">開始：掃工單標籤（沒有工單就掃產品條碼）。換做別的工單直接按「報工開始」，上一筆會自動結束。</p>`;
+}
+const closedTxt = c => c && c.length ? c.map(x => `已結束：${esc(x.itemName || x.item)}（${esc(hm(x.start))}～${esc(hm(x.end).slice(-5))}，${x.mins} 分${x.ot ? '，加班 ' + x.ot + ' 分' : ''}）`).join('<br>') : '';
+async function wkStart(){
+  const code = await scanCode(); if (!code) return;
+  $('main').innerHTML = '<div class="spin"></div>';
+  const r = await prod('wkStart', {code}); if (!r) return wkHome();
+  const w = r.wo;
+  wkHome(`<div class="ok">✅ 已報工開始<br><b>${esc(r.itemName)}</b>${w ? `<br>共 ${w.boxes} 箱／共 ${w.qty} ${esc(w.unit)}` : ''}<br>開始時間：${esc(r.start)}${r.closed.length ? '<br><span style="font-size:14px">' + closedTxt(r.closed) + '</span>' : ''}</div>`);
+}
+async function wkEnd(){
+  $('main').innerHTML = '<div class="spin"></div>';
+  const r = await prod('wkEnd'); if (!r) return wkHome();
+  wkHome(`<div class="ok">✅ 已報工結束<br>${closedTxt(r.closed)}</div>`);
+}
+async function wfStart(){
+  const code = await scanCode(); if (!code) return;
+  $('main').innerHTML = '<div class="spin"></div>';
+  const w = await prod('woFinishInfo', {code}); if (!w) return wkHome();
+  if (!w.open) return wkHome(`<div class="card err">這張工單的箱都已完工（${esc(w.no)}）</div>`);
+  WF = { code: w.no, w, n: w.open, result: '' }; wfView();
+}
+function wfView(){
+  const w = WF.w, all = WF.n === w.open;
+  $('main').innerHTML = `<button class="back" data-act="wkhome">‹ 報工</button>
+    <div class="card"><b style="font-size:19px">${esc(w.itemName)}</b><div style="color:var(--mute);font-size:14px">${esc(w.no)}・→ ${esc(w.wh)}</div>
+    <div style="margin-top:6px">共 ${w.boxes} 箱／共 ${w.qty} ${esc(w.unit)}，還沒完工 <b>${w.open}</b> 箱</div></div>
+    <div class="h2">這次完成幾箱？</div>
+    <div class="numrow"><button data-wn="-1">－</button><input id="wfN" type="number" inputmode="numeric" value="${WF.n}"><button data-wn="1">＋</button></div>
+    ${all ? '' : `<div class="h2">沒有全部完成，原因：</div><div class="choice"><button data-wr="明天繼續" class="${WF.result==='明天繼續'?'on':''}">明天繼續</button><button data-wr="取消生產" class="${WF.result==='取消生產'?'on':''}">取消生產</button></div>
+      <p style="font-size:14px;color:var(--mute)">取消生產會通知生管，由生管決定改工單箱數或另開工單。</p>`}
+    <button class="btn" data-act="wfgo">送出</button>`;
+  $('wfN').onchange = e => { WF.n = Math.max(0, Math.min(w.open, Math.floor(Number(e.target.value) || 0))); if (WF.n === w.open) WF.result = ''; wfView(); };
+}
+async function wfGo(){
+  if (WF.n < WF.w.open && !WF.result) return err('請選「明天繼續」或「取消生產」');
+  if (!confirm('送出：完成 ' + WF.n + ' 箱' + (WF.result ? '（' + WF.result + '）' : '') + '？')) return;
+  $('main').innerHTML = '<div class="spin"></div>';
+  const r = await prod('woFinish', {code: WF.code, boxes: WF.n, result: WF.result}); if (!r) return wfView();
+  wkHome(`<div class="ok">✅ 工單完工已送出<br><b>${esc(r.itemName)}</b><br>完成 ${r.boxes} 箱（${r.good} ${esc(r.unit)}）${r.left ? '，還剩 ' + r.left + ' 箱' : ''}<br>${esc(r.result)}${r.result === '取消生產' ? '，已通知生管' : ''}</div>`);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.wk === 'start') wkStart();
+  if (d.wk === 'end') { if (confirm('結束目前的報工？')) wkEnd(); }
+  if (d.wk === 'finish') wfStart();
+  if (d.act === 'wkhome') wkHome();
+  if (d.wn) { WF.n = Math.max(0, Math.min(WF.w.open, WF.n + Number(d.wn))); if (WF.n === WF.w.open) WF.result = ''; wfView(); }
+  if (d.wr) { WF.result = d.wr; wfView(); }
+  if (d.act === 'wfgo') wfGo();
 });
 
 (async function boot(){

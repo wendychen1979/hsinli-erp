@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>產品條碼列印</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+@page{size:A4 portrait;margin:8mm 6mm}
+*{box-sizing:border-box}
+body{margin:0;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;background:#eef1f3;color:#000}
+.bar{background:#fff;border-bottom:1px solid #ccc;padding:12px 14px}
+.bar h1{font-size:20px;margin:0 0 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+input{height:40px;border:1px solid #bbb;border-radius:8px;padding:0 10px;font-size:15px}
+button{height:40px;padding:0 14px;border-radius:8px;border:1px solid #bbb;background:#fff;font-size:15px}
+button.p{background:#06c755;color:#fff;border-color:#06c755;font-weight:700}
+#res div,#sel div{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #eee;font-size:15px}
+#res div span,#sel div span{flex:1}
+#sel input{width:70px}
+.muted{color:#666;font-size:13px}
+.sheet{width:198mm;margin:10px auto;background:#fff;display:grid;grid-template-columns:repeat(3,66mm);grid-auto-rows:35mm}
+.lb{border:1px dashed #bbb;padding:2.5mm;display:flex;gap:2.5mm;align-items:center;overflow:hidden}
+.lb .q{width:26mm;height:26mm;flex:none}.lb .q img,.lb .q canvas{width:26mm!important;height:26mm!important}
+.lb .t{flex:1;min-width:0}.lb .n{font-size:13px;font-weight:700;line-height:1.25;max-height:4em;overflow:hidden}.lb .c{font:11px monospace;margin-top:1.5mm}
+@media print{body{background:#fff}.bar{display:none}.sheet{margin:0}.lb{border-color:#ddd}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>產品條碼列印</h1>
+  <div class="row"><input id="q" placeholder="輸入品名或品號關鍵字，例 立柱 銀白" style="flex:1;min-width:240px"><button onclick="find()">搜尋</button></div>
+  <div id="res"></div>
+  <div class="row" style="margin-top:10px"><b>要印的</b><span class="muted">（A4 一頁 3×8＝24 張，QR 內容＝品號＋品名）</span></div>
+  <div id="sel"></div>
+  <div class="row"><button class="p" onclick="build()">產生標籤</button><button onclick="window.print()">列印</button><span id="msg" class="muted"></span></div>
+</div>
+<div id="out"></div>
+<script>
+const API = new URLSearchParams(location.search).get('api') || 'https://script.google.com/macros/s/AKfycbxbcPRVgSIwXeBWqJx7U1tiYcGq8jK9wIewowMxEC22rUKPC-fWUbN2HkdG1xnwIpr_/exec';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let SEL = [], RES = [];
+async function find(){
+  const q = $('q').value.trim(); if (!q) return; $('res').innerHTML = '<span class="muted">搜尋中…</span>';
+  try {
+    const j = await (await fetch(API, {method:'POST', body: JSON.stringify({a:'items', q})})).json();
+    RES = j.items || [];
+    $('res').innerHTML = RES.length ? RES.map((x, i) => `<div><span>${esc(x.name)} <span class="muted">${esc(x.no)}</span></span><button onclick="add(${i})">＋加入</button></div>`).join('') : '<span class="muted">找不到，換個關鍵字</span>';
+  } catch (e) { $('res').textContent = '連線失敗：' + e.message; }
+}
+function add(i){ const x = RES[i]; const s = SEL.find(y => y.no === x.no); if (s) s.n++; else SEL.push({no: x.no, name: x.name, n: 1}); drawSel(); }
+function drawSel(){
+  $('sel').innerHTML = SEL.length ? SEL.map((x, i) => `<div><span>${esc(x.name)} <span class="muted">${esc(x.no)}</span></span>張數 <input type="number" min="1" value="${x.n}" onchange="SEL[${i}].n=Math.max(1,parseInt(this.value)||1)"><button onclick="SEL.splice(${i},1);drawSel()">刪除</button></div>`).join('') : '<span class="muted">還沒有選</span>';
+}
+function build(){
+  const list = []; SEL.forEach(x => { for (let k = 0; k < x.n; k++) list.push(x); });
+  if (!list.length) { $('msg').textContent = '請先加入品項'; return; }
+  const pages = []; for (let i = 0; i < list.length; i += 24) pages.push(list.slice(i, i + 24));
+  $('out').innerHTML = pages.map((p, pi) => `<div class="sheet" style="${pi < pages.length - 1 ? 'page-break-after:always' : ''}">${p.map((x, i) =>
+    `<div class="lb"><div class="q" id="q${pi}_${i}"></div><div class="t"><div class="n">${esc(x.name)}</div><div class="c">${esc(x.no)}</div></div></div>`).join('')}</div>`).join('');
+  pages.forEach((p, pi) => p.forEach((x, i) => new QRCode($('q' + pi + '_' + i), {text: x.no + ' ' + x.name, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M})));
+  $('msg').textContent = '共 ' + list.length + ' 張，' + pages.length + ' 頁';
+}
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') find(); });
+drawSel();
+</script>
+</body>
+</html>

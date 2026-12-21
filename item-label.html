@@ -44,7 +44,7 @@ body{margin:0;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans
     <button class="btn p" onclick="window.print()">列印</button>
   </div>
   <div class="chips" id="sel"></div>
-  <div class="hint" id="hint">A4 一頁 4 張（2×2）。QR 內容＝品號＋品名，報工時掃描用。</div>
+  <div class="hint" id="hint">A4 一頁 4 張（2×2）。QR 內容＝品號，報工時掃描用。</div>
 </div>
 <div class="pages" id="out"></div>
 <script>
@@ -73,8 +73,8 @@ function render(){
   $('out').innerHTML = pages.map((p, pi) => `<div class="sheet">${[0,1,2,3].map(i => p[i]
     ? `<div class="lb"><div class="q" id="q${pi}_${i}"></div><div class="n">${esc(p[i].name)}</div><div class="c">${esc(p[i].no)}</div></div>`
     : '<div class="lb empty"></div>').join('')}</div>`).join('');
-  pages.forEach((p, pi) => p.forEach((x, i) => new QRCode($('q' + pi + '_' + i), {text: x.no + ' ' + x.name, width: 400, height: 400, correctLevel: QRCode.CorrectLevel.M})));
-  $('hint').textContent = list.length ? `共 ${list.length} 張，${pages.length} 頁（A4 一頁 4 張）` : 'A4 一頁 4 張（2×2）。QR 內容＝品號＋品名，報工時掃描用。';
+  pages.forEach((p, pi) => p.forEach((x, i) => new QRCode($('q' + pi + '_' + i), {text: x.no, width: 400, height: 400, correctLevel: QRCode.CorrectLevel.H})));
+  $('hint').textContent = list.length ? `共 ${list.length} 張，${pages.length} 頁（A4 一頁 4 張）` : 'A4 一頁 4 張（2×2）。QR 內容＝品號，報工時掃描用。';
 }
 // 從 Ragic 動作按鈕帶入：?no=品號（可多個，逗號分隔）
 (async function(){

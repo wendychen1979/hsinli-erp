@@ -6,64 +6,82 @@
 <title>產品條碼列印</title>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <style>
-@page{size:A4 portrait;margin:8mm 6mm}
+@page{size:A4 portrait;margin:0}
 *{box-sizing:border-box}
-body{margin:0;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;background:#eef1f3;color:#000}
-.bar{background:#fff;border-bottom:1px solid #ccc;padding:12px 14px}
-.bar h1{font-size:20px;margin:0 0 8px}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
-input{height:40px;border:1px solid #bbb;border-radius:8px;padding:0 10px;font-size:15px}
-button{height:40px;padding:0 14px;border-radius:8px;border:1px solid #bbb;background:#fff;font-size:15px}
-button.p{background:#06c755;color:#fff;border-color:#06c755;font-weight:700}
-#res div,#sel div{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #eee;font-size:15px}
-#res div span,#sel div span{flex:1}
-#sel input{width:70px}
-.muted{color:#666;font-size:13px}
-.sheet{width:198mm;margin:10px auto;background:#fff;display:grid;grid-template-columns:repeat(3,66mm);grid-auto-rows:35mm}
-.lb{border:1px dashed #bbb;padding:2.5mm;display:flex;gap:2.5mm;align-items:center;overflow:hidden}
-.lb .q{width:26mm;height:26mm;flex:none}.lb .q img,.lb .q canvas{width:26mm!important;height:26mm!important}
-.lb .t{flex:1;min-width:0}.lb .n{font-size:13px;font-weight:700;line-height:1.25;max-height:4em;overflow:hidden}.lb .c{font:11px monospace;margin-top:1.5mm}
-@media print{body{background:#fff}.bar{display:none}.sheet{margin:0}.lb{border-color:#ddd}}
+body{margin:0;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;background:#e9ecef;color:#111}
+.panel{position:sticky;top:0;z-index:5;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.08);padding:14px 18px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top h1{font-size:19px;margin:0 12px 0 0}
+.search{flex:1;min-width:260px;position:relative}
+.search input{width:100%;height:42px;border:1px solid #ced4da;border-radius:10px;padding:0 14px;font-size:16px}
+.drop{position:absolute;left:0;right:0;top:46px;background:#fff;border:1px solid #ced4da;border-radius:10px;max-height:320px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.12);display:none}
+.drop.on{display:block}
+.drop div{padding:10px 14px;cursor:pointer;font-size:15px;border-bottom:1px solid #f1f3f5}.drop div:hover{background:#f1f8ff}
+.drop small{color:#868e96;margin-left:6px;font-family:monospace}
+.btn{height:42px;padding:0 18px;border-radius:10px;border:1px solid #ced4da;background:#fff;font-size:15px;cursor:pointer}
+.btn.p{background:#1d4ed8;border-color:#1d4ed8;color:#fff;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{display:flex;align-items:center;gap:8px;background:#f1f3f5;border-radius:20px;padding:5px 6px 5px 12px;font-size:14px}
+.chip input{width:46px;height:28px;border:1px solid #ced4da;border-radius:6px;text-align:center}
+.chip b{font-weight:600}.chip button{border:0;background:#dee2e6;width:26px;height:26px;border-radius:50%;cursor:pointer}
+.hint{color:#868e96;font-size:13px;margin-top:8px}
+.pages{padding:20px 0}
+.sheet{width:210mm;height:297mm;margin:0 auto 20px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.12);display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.lb{border:0.3mm dashed #ced4da;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10mm 8mm;text-align:center}
+.lb:nth-child(odd){border-left:0}.lb:nth-child(-n+2){border-top:0}.lb:nth-child(even){border-right:0}.lb:nth-child(n+3){border-bottom:0}
+.lb .q{width:72mm;height:72mm}.lb .q img,.lb .q canvas{width:72mm!important;height:72mm!important}
+.lb .n{font-size:21pt;font-weight:800;line-height:1.25;margin-top:7mm;max-height:3.9em;overflow:hidden}
+.lb .c{font:600 14pt Consolas,monospace;margin-top:3mm;letter-spacing:.5px;color:#333}
+.lb.empty{visibility:hidden}
+@media print{body{background:#fff}.panel{display:none}.pages{padding:0}.sheet{margin:0;box-shadow:none;page-break-after:always}.sheet:last-child{page-break-after:auto}}
 </style>
 </head>
 <body>
-<div class="bar">
-  <h1>產品條碼列印</h1>
-  <div class="row"><input id="q" placeholder="輸入品名或品號關鍵字，例 立柱 銀白" style="flex:1;min-width:240px"><button onclick="find()">搜尋</button></div>
-  <div id="res"></div>
-  <div class="row" style="margin-top:10px"><b>要印的</b><span class="muted">（A4 一頁 3×8＝24 張，QR 內容＝品號＋品名）</span></div>
-  <div id="sel"></div>
-  <div class="row"><button class="p" onclick="build()">產生標籤</button><button onclick="window.print()">列印</button><span id="msg" class="muted"></span></div>
+<div class="panel">
+  <div class="top">
+    <h1>產品條碼列印</h1>
+    <div class="search"><input id="q" placeholder="搜尋品名或品號，例：立柱 銀白" autocomplete="off"><div class="drop" id="drop"></div></div>
+    <button class="btn p" onclick="window.print()">列印</button>
+  </div>
+  <div class="chips" id="sel"></div>
+  <div class="hint" id="hint">A4 一頁 4 張（2×2）。QR 內容＝品號＋品名，報工時掃描用。</div>
 </div>
-<div id="out"></div>
+<div class="pages" id="out"></div>
 <script>
-const API = new URLSearchParams(location.search).get('api') || 'https://script.google.com/macros/s/AKfycbxbcPRVgSIwXeBWqJx7U1tiYcGq8jK9wIewowMxEC22rUKPC-fWUbN2HkdG1xnwIpr_/exec';
+const qs = new URLSearchParams(location.search);
+const API = qs.get('api') || 'https://script.google.com/macros/s/AKfycbxbcPRVgSIwXeBWqJx7U1tiYcGq8jK9wIewowMxEC22rUKPC-fWUbN2HkdG1xnwIpr_/exec';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let SEL = [], RES = [];
+let SEL = [], RES = [], timer = null;
+async function items(q){ const j = await (await fetch(API, {method:'POST', body: JSON.stringify({a:'items', q})})).json(); return j.items || []; }
+$('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(find, 300); });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter' && RES[0]) add(0); });
+document.addEventListener('click', e => { if (!e.target.closest('.search')) $('drop').classList.remove('on'); });
 async function find(){
-  const q = $('q').value.trim(); if (!q) return; $('res').innerHTML = '<span class="muted">搜尋中…</span>';
-  try {
-    const j = await (await fetch(API, {method:'POST', body: JSON.stringify({a:'items', q})})).json();
-    RES = j.items || [];
-    $('res').innerHTML = RES.length ? RES.map((x, i) => `<div><span>${esc(x.name)} <span class="muted">${esc(x.no)}</span></span><button onclick="add(${i})">＋加入</button></div>`).join('') : '<span class="muted">找不到，換個關鍵字</span>';
-  } catch (e) { $('res').textContent = '連線失敗：' + e.message; }
+  const q = $('q').value.trim(), d = $('drop');
+  if (!q) { d.classList.remove('on'); return; }
+  d.innerHTML = '<div style="color:#868e96">搜尋中…</div>'; d.classList.add('on');
+  try { RES = await items(q); d.innerHTML = RES.length ? RES.map((x, i) => `<div onclick="add(${i})">${esc(x.name)}<small>${esc(x.no)}</small></div>`).join('') : '<div style="color:#868e96">找不到</div>'; }
+  catch (e) { d.innerHTML = '<div>連線失敗</div>'; }
 }
-function add(i){ const x = RES[i]; const s = SEL.find(y => y.no === x.no); if (s) s.n++; else SEL.push({no: x.no, name: x.name, n: 1}); drawSel(); }
-function drawSel(){
-  $('sel').innerHTML = SEL.length ? SEL.map((x, i) => `<div><span>${esc(x.name)} <span class="muted">${esc(x.no)}</span></span>張數 <input type="number" min="1" value="${x.n}" onchange="SEL[${i}].n=Math.max(1,parseInt(this.value)||1)"><button onclick="SEL.splice(${i},1);drawSel()">刪除</button></div>`).join('') : '<span class="muted">還沒有選</span>';
-}
-function build(){
+function add(i){ const x = RES[i]; const s = SEL.find(y => y.no === x.no); if (s) s.n++; else SEL.push({no: x.no, name: x.name, n: 1});
+  $('q').value = ''; $('drop').classList.remove('on'); $('q').focus(); render(); }
+function render(){
+  $('sel').innerHTML = SEL.map((x, i) => `<span class="chip"><b>${esc(x.name)}</b> × <input type="number" min="1" value="${x.n}" onchange="SEL[${i}].n=Math.max(1,parseInt(this.value)||1);render()"><button onclick="SEL.splice(${i},1);render()">✕</button></span>`).join('');
   const list = []; SEL.forEach(x => { for (let k = 0; k < x.n; k++) list.push(x); });
-  if (!list.length) { $('msg').textContent = '請先加入品項'; return; }
-  const pages = []; for (let i = 0; i < list.length; i += 24) pages.push(list.slice(i, i + 24));
-  $('out').innerHTML = pages.map((p, pi) => `<div class="sheet" style="${pi < pages.length - 1 ? 'page-break-after:always' : ''}">${p.map((x, i) =>
-    `<div class="lb"><div class="q" id="q${pi}_${i}"></div><div class="t"><div class="n">${esc(x.name)}</div><div class="c">${esc(x.no)}</div></div></div>`).join('')}</div>`).join('');
-  pages.forEach((p, pi) => p.forEach((x, i) => new QRCode($('q' + pi + '_' + i), {text: x.no + ' ' + x.name, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M})));
-  $('msg').textContent = '共 ' + list.length + ' 張，' + pages.length + ' 頁';
+  const pages = []; for (let i = 0; i < list.length; i += 4) pages.push(list.slice(i, i + 4));
+  $('out').innerHTML = pages.map((p, pi) => `<div class="sheet">${[0,1,2,3].map(i => p[i]
+    ? `<div class="lb"><div class="q" id="q${pi}_${i}"></div><div class="n">${esc(p[i].name)}</div><div class="c">${esc(p[i].no)}</div></div>`
+    : '<div class="lb empty"></div>').join('')}</div>`).join('');
+  pages.forEach((p, pi) => p.forEach((x, i) => new QRCode($('q' + pi + '_' + i), {text: x.no + ' ' + x.name, width: 400, height: 400, correctLevel: QRCode.CorrectLevel.M})));
+  $('hint').textContent = list.length ? `共 ${list.length} 張，${pages.length} 頁（A4 一頁 4 張）` : 'A4 一頁 4 張（2×2）。QR 內容＝品號＋品名，報工時掃描用。';
 }
-$('q').addEventListener('keydown', e => { if (e.key === 'Enter') find(); });
-drawSel();
+// 從 Ragic 動作按鈕帶入：?no=品號（可多個，逗號分隔）
+(async function(){
+  const nos = (qs.get('no') || '').split(/[,，\s]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+  for (const no of nos) { try { const r = (await items(no)).find(x => x.no.toUpperCase() === no); if (r) SEL.push({no: r.no, name: r.name, n: 1}); } catch (e) {} }
+  render();
+})();
 </script>
 </body>
 </html>

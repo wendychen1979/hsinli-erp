@@ -42,6 +42,7 @@ body{margin:0;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans
     <h1>產品條碼列印</h1>
     <div class="search"><input id="q" placeholder="搜尋品名或品號，例：立柱 銀白" autocomplete="off"><div class="drop" id="drop"></div></div>
     <button class="btn p" onclick="window.print()">列印</button>
+    <button class="btn" id="doneBtn" style="display:none" onclick="done()">印好了（清除條碼張數）</button>
   </div>
   <div class="chips" id="sel"></div>
   <div class="hint" id="hint">A4 一頁 4 張（2×2）。QR 內容＝品號，報工時掃描用。</div>
@@ -76,8 +77,20 @@ function render(){
   pages.forEach((p, pi) => p.forEach((x, i) => new QRCode($('q' + pi + '_' + i), {text: x.no, width: 400, height: 400, correctLevel: QRCode.CorrectLevel.H})));
   $('hint').textContent = list.length ? `共 ${list.length} 張，${pages.length} 頁（A4 一頁 4 張）` : 'A4 一頁 4 張（2×2）。QR 內容＝品號，報工時掃描用。';
 }
-// 從 Ragic 動作按鈕帶入：?no=品號（可多個，逗號分隔）
+// 印好了：把從 Ragic 帶來的品項「條碼張數」清空
+let QUEUE = [];
+async function done(){
+  if (!QUEUE.length || !confirm('清除這 ' + QUEUE.length + ' 個品項在 Ragic 的「條碼張數」？')) return;
+  try { const j = await (await fetch(API, {method:'POST', body: JSON.stringify({a:'labelDone', nos: QUEUE})})).json();
+    $('hint').textContent = '已清除 ' + (j.n || 0) + ' 個品項的條碼張數'; $('doneBtn').style.display = 'none'; QUEUE = []; }
+  catch (e) { alert('連線失敗：' + e.message); }
+}
+// 從 Ragic 帶入：N1-08「條碼張數」> 0 的品項；或 ?no=品號（可多個，逗號分隔）
 (async function(){
+  $('hint').textContent = '讀取 Ragic 要印的品項…';
+  try { const j = await (await fetch(API, {method:'POST', body: JSON.stringify({a:'labelQueue'})})).json();
+    (j.items || []).forEach(x => { SEL.push({no: x.no, name: x.name, n: x.n}); QUEUE.push(x.no); }); } catch (e) {}
+  if (QUEUE.length) $('doneBtn').style.display = '';
   const nos = (qs.get('no') || '').split(/[,，\s]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
   for (const no of nos) { try { const r = (await items(no)).find(x => x.no.toUpperCase() === no); if (r) SEL.push({no: r.no, name: r.name, n: 1}); } catch (e) {} }
   render();

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>現場作業</title>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js" charset="utf-8"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
 :root{--bg:#eef1f3;--card:#fff;--ink:#1b2226;--mute:#5f6b73;--line:#d9dfe3;--go:#06c755;--bad:#c8372d}
 *{box-sizing:border-box}
@@ -42,12 +43,16 @@ main{padding:14px 16px}
 .choice button.on{border-color:#1d4ed8;background:#e8efff;color:#1d4ed8}
 .numrow{display:flex;align-items:center;gap:10px;margin:10px 0}.numrow input{flex:1;height:60px;font:700 30px system-ui;text-align:center;border:1px solid var(--line);border-radius:12px}
 .numrow button{width:60px;height:60px;border-radius:12px;border:1px solid var(--line);background:#fff;font:700 28px system-ui}
+#scanBox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+#scanBox.on{display:flex}#scanBox #rd{width:100%;max-width:420px;background:#000}
+#scanBox p{color:#fff;margin:10px 0}#scanBox .btns{display:flex;gap:10px;width:100%;max-width:420px}#scanBox .btns button{flex:1;height:48px;border-radius:10px;border:0;font-size:17px}
 </style>
 </head>
 <body>
 <div class="app">
 <header><h1>現場作業</h1><div class="sub" id="sub"></div></header>
 <main id="main"><div class="spin"></div></main>
+<div id="scanBox"><p>對準標籤上的 QR</p><div id="rd"></div><div class="btns" style="margin-top:12px"><button id="scanType">手動輸入</button><button id="scanCancel">取消</button></div></div>
 </div>
 <script>
 const CONFIG = {
@@ -162,9 +167,19 @@ async function prod(a, data){ if (BUSY) return null; BUSY = true;
 const hm = s => String(s || '').replace(/^\d{4}\//, '').slice(0, 11);
 function curHtml(o){ return o ? `<div class="cur">正在做：<b>${esc(o.itemName || o.item)}</b><div style="font-size:14px;color:var(--mute)">${esc(o.wo || o.item)}・開始 ${esc(hm(o.start))}</div></div>`
   : '<div class="card" style="color:var(--mute)">目前沒有進行中的報工</div>'; }
-async function scanCode(){
-  try { if (liff.isApiAvailable && liff.isApiAvailable('scanCodeV2')) { const r = await liff.scanCodeV2(); return (r && r.value || '').trim(); } } catch (x) {}
-  return (prompt('掃不到的話，輸入工單號或品號') || '').trim();
+// 頁面內相機掃描（同一次打開只問一次相機授權）
+let QR = null;
+function scanCode(){
+  return new Promise(resolve => {
+    const box = $('scanBox'); box.classList.add('on');
+    let done = false;
+    const finish = async v => { if (done) return; done = true; try { if (QR && QR.isScanning) await QR.stop(); } catch (x) {} box.classList.remove('on'); resolve((v || '').trim()); };
+    $('scanCancel').onclick = () => finish('');
+    $('scanType').onclick = () => { const v = prompt('輸入工單號或品號'); if (v) finish(v); };
+    if (typeof Html5Qrcode === 'undefined') { $('scanType').onclick(); return; }
+    if (!QR) QR = new Html5Qrcode('rd');
+    QR.start({ facingMode: 'environment' }, { fps: 10, qrbox: 240 }, t => finish(t)).catch(() => { $('scanType').onclick(); });
+  });
 }
 async function wkHome(msg){
   title('報工', ME.id + ' ' + ME.name); $('main').innerHTML = '<div class="spin"></div>';

@@ -86,7 +86,7 @@ function vHome(msg, open) {
   scanOff(); $('hdr').textContent = EMP.name + '（' + EMP.no + '）';
   $('view').innerHTML = (msg || '') + (open ? `<div class="cur">正在做：<b>${esc(open.itemName || open.item)}</b><div class="muted">${esc(open.wo || open.item)}・開始 ${esc(hm(open.start))}</div></div>`
       : '<div class="card muted">目前沒有進行中的報工</div>') +
-    `<div class="big3"><button class="g" onclick="vScan('start')">▶ 報工開始</button><button class="r" onclick="doEnd()">■ 報工結束</button><button class="b" onclick="vScan('finish')">✔ 工單完工</button></div>
+    `<div class="big3"><button class="g" onclick="vScan('start')">▶ 報工開始</button><button class="r" onclick="doEnd()">■ 報工結束</button><button class="b" onclick="vScan('finish')">✔ 工單完工／備貨完成</button></div>
      <p></p><button onclick="restart()">換人</button>`;
 }
 async function refresh(msg) { try { const r = await call('wkStatus', { emp: EMP.no }); vHome(msg, r.open); } catch (e) { vHome(msg, null); } }
@@ -156,10 +156,10 @@ function vFinish() {
   const w = WF.w, all = WF.n === w.open;
   $('view').innerHTML = `<section class="card"><h2>${esc(w.itemName)}</h2><div class="muted">${esc(w.no)}・→ ${esc(w.wh)}</div>
     <p>共 ${w.boxes} 箱／共 ${w.qty} ${esc(w.unit)}，還沒完工 <b>${w.open}</b> 箱</p>
-    <p>這次完成幾箱？</p>
+    ${w.stock ? '<div class="cur"><b>庫存備貨</b><div class="muted">拿現貨裝箱，不算生產數量</div></div>' : ''}<p>${w.stock ? '這次備好幾箱？' : '這次完成幾箱？'}</p>
     <div class="num"><button onclick="wfN(-1)">−</button><input id="wfN" type="number" inputmode="numeric" value="${WF.n}" onchange="wfSet(this.value)"><button onclick="wfN(1)">＋</button></div>
-    ${all ? '' : `<p>沒有全部完成，原因：</p><div class="choice"><button class="${WF.result === '明天繼續' ? 'on' : ''}" onclick="wfR('明天繼續')">明天繼續</button><button class="${WF.result === '取消生產' ? 'on' : ''}" onclick="wfR('取消生產')">取消生產</button></div>
-      <div class="muted">取消生產會通知生管，由生管決定改工單箱數或另開工單。</div>`}
+    ${all ? '' : `<p>沒有全部完成，原因：</p><div class="choice"><button class="${WF.result === '明天繼續' ? 'on' : ''}" onclick="wfR('明天繼續')">明天繼續</button><button class="${WF.result === '取消生產' ? 'on' : ''}" onclick="wfR('取消生產')">${w.stock ? '取消備貨' : '取消生產'}</button></div>
+      <div class="muted">取消會通知生管，由生管決定改工單箱數或另開工單。</div>`}
     <p></p><button class="main" onclick="doFinish()">送出</button><p></p><button onclick="refresh()">取消</button></section>`;
 }
 function wfSet(v) { WF.n = Math.max(0, Math.min(WF.w.open, Math.floor(Number(v) || 0))); if (WF.n === WF.w.open) WF.result = ''; vFinish(); }
@@ -171,7 +171,7 @@ async function doFinish() {
   busy = true;
   try {
     const r = await call('woFinish', { emp: EMP.no, code: WF.code, boxes: WF.n, result: WF.result });
-    await refresh(`<div class="ok">✅ 工單完工已送出<br><b>${esc(r.itemName)}</b><br>完成 ${r.boxes} 箱（${r.good} ${esc(r.unit)}）${r.left ? '，還剩 ' + r.left + ' 箱' : ''}<br>${esc(r.result)}${r.result === '取消生產' ? '，已通知生管' : ''}</div>`);
+    await refresh(`<div class="ok">✅ ${r.stock ? '備貨完成' : '工單完工'}已送出<br><b>${esc(r.itemName)}</b><br>完成 ${r.boxes} 箱（${r.good} ${esc(r.unit)}）${r.left ? '，還剩 ' + r.left + ' 箱' : ''}<br>${esc(r.result)}${/^取消/.test(r.result) ? '，已通知生管' : ''}</div>`);
   } catch (e) { err(e.message); } finally { busy = false; }
 }
 function restart() { err(''); vEmp(); }

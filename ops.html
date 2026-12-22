@@ -41,7 +41,7 @@ main{padding:14px 16px}
 .ok{background:#e3f7ea;border:1px solid #06c755;border-radius:12px;padding:14px;margin-bottom:10px;font-size:17px}
 .choice{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.choice button{height:60px;border-radius:12px;border:2px solid var(--line);background:#fff;font:700 19px system-ui}
 .choice button.on{border-color:#1d4ed8;background:#e8efff;color:#1d4ed8}
-.numrow{display:flex;align-items:center;gap:10px;margin:10px 0}.numrow input{flex:1;height:60px;font:700 30px system-ui;text-align:center;border:1px solid var(--line);border-radius:12px}
+.numrow{display:flex;align-items:center;gap:10px;margin:10px 0}.numrow input{flex:1;min-width:0;height:60px;font:700 30px system-ui;text-align:center;border:1px solid var(--line);border-radius:12px}
 .numrow button{width:60px;height:60px;border-radius:12px;border:1px solid var(--line);background:#fff;font:700 28px system-ui}
 #scanBox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px}
 #scanBox.on{display:flex}#scanBox #rd{width:100%;max-width:420px;background:#000}
@@ -159,11 +159,11 @@ document.addEventListener('click', async e => {
 
 /* ---------- 報工 v2：開始／結束／工單完工（後端＝生產 GAS） ---------- */
 const PROD_API = 'https://script.google.com/macros/s/AKfycbxbcPRVgSIwXeBWqJx7U1tiYcGq8jK9wIewowMxEC22rUKPC-fWUbN2HkdG1xnwIpr_/exec';
-let WF = null;
+let WF = null, WQ = null, LASTERR = '';
 async function prod(a, data){ if (BUSY) return null; BUSY = true;
-  try { const r = await (await fetch(PROD_API, {method:'POST', body: JSON.stringify(Object.assign({a, emp: ME.id, mode: 'LINE'}, data || {}))})).json();
-    if (!r.ok) { err(r.msg || '失敗'); return null; } return r.r; }
-  catch (x) { err('連線失敗：' + (x.message || x)); return null; } finally { BUSY = false; } }
+  try { const r = await (await fetch(PROD_API, {method:'POST', body: JSON.stringify(Object.assign({a, emp: ME.id, mode: 'LINE', v: 2}, data || {}))})).json();
+    if (!r.ok) { LASTERR = r.msg || '失敗'; err(LASTERR); return null; } LASTERR = ''; return r.r; }
+  catch (x) { LASTERR = '連線失敗：' + (x.message || x); err(LASTERR); return null; } finally { BUSY = false; } }
 const hm = s => String(s || '').replace(/^\d{4}\//, '').slice(0, 11);
 function curHtml(o){ return o ? `<div class="cur">正在做：<b>${esc(o.itemName || o.item)}</b><div style="font-size:14px;color:var(--mute)">${esc(o.wo || o.item)}・開始 ${esc(hm(o.start))}</div></div>`
   : '<div class="card" style="color:var(--mute)">目前沒有進行中的報工</div>'; }
@@ -182,23 +182,48 @@ function scanCode(){
   });
 }
 async function wkHome(msg){
+  if (!msg && LASTERR) msg = `<div class="card err">${esc(LASTERR)}</div>`;
   title('報工', ME.id + ' ' + ME.name); $('main').innerHTML = '<div class="spin"></div>';
   const r = await prod('wkStatus'); if (!r) return;
   $('main').innerHTML = `<button class="back" data-act="menu">‹ 現場作業</button>${msg || ''}${curHtml(r.open)}
     <div class="wk3"><button class="b1" data-wk="start">▶ 報工開始</button><button class="b2" data-wk="end">■ 報工結束</button><button class="b3" data-wk="finish">✔ 工單完工</button></div>
     <p style="font-size:14px;color:var(--mute)">開始：掃工單標籤（沒有工單就掃產品條碼）。換做別的工單直接按「報工開始」，上一筆會自動結束。</p>`;
 }
-const closedTxt = c => c && c.length ? c.map(x => `已結束：${esc(x.itemName || x.item)}（${esc(hm(x.start))}～${esc(hm(x.end).slice(-5))}，${x.mins} 分${x.ot ? '，加班 ' + x.ot + ' 分' : ''}）`).join('<br>') : '';
+const closedTxt = c => c && c.length ? c.map(x => `已結束：${esc(x.itemName || x.item)}（${esc(hm(x.start))}～${esc(hm(x.end).slice(-5))}，${x.mins} 分${x.ot ? '，加班 ' + x.ot + ' 分' : ''}）${x.qty ? '，完成數量 <b>' + x.qty + '</b>' : ''}`).join('<br>') : '';
+// 沒有工單的那筆要結束時，先問做了幾個；WQ＝{need, go(數量資料)}
+function wqAsk(need, go, start){
+  WQ = { need, go }; const u = esc(need.unit || '個');
+  $('main').innerHTML = `<button class="back" data-act="wkhome">‹ 報工</button>
+    <div class="card">${start ? '<div style="color:var(--mute)">開始新的之前，先報上一個：</div>' : ''}<b style="font-size:19px">${esc(need.itemName || need.item)}</b>
+    <div style="color:var(--mute);font-size:14px">${esc(need.item)}・開始 ${esc(hm(need.start))}</div></div>
+    <div class="h2">做了幾${u}？</div>
+    <div class="numrow"><input id="wqN" type="number" inputmode="numeric" min="0" placeholder="輸入數量"></div>
+    <p style="font-size:14px;color:var(--mute)">還沒做好填 0。</p>
+    <button class="btn" data-act="wqgo">送出</button>
+    <p style="font-size:14px;color:var(--mute);margin:18px 0 0">好幾個人一起做，只要一個人報數量：</p>
+    <button class="btn s" data-act="wqother">由別人報數量</button>`;
+}
+function wqSend(other){
+  if (!WQ) return;
+  const v = other ? 'other' : $('wqN').value.trim();
+  if (!other && !/^\d{1,6}$/.test(v)) return alert('請輸入數量（整數）');
+  const q = WQ; if (!other && !confirm('送出：' + (q.need.itemName || q.need.item) + '，做了 ' + Number(v) + ' ' + (q.need.unit || '個') + '？')) return;
+  WQ = null; q.go({ qty: v, qtyNo: q.need.no });
+}
 async function wkStart(){
-  const code = await scanCode(); if (!code) return;
+  const code = await scanCode(); if (code) wkStartGo(code);
+}
+async function wkStartGo(code, q){
   $('main').innerHTML = '<div class="spin"></div>';
-  const r = await prod('wkStart', {code}); if (!r) return wkHome();
+  const r = await prod('wkStart', Object.assign({code}, q || {})); if (!r) return wkHome();
+  if (r.need) return wqAsk(r.need, x => wkStartGo(code, x), true);
   const w = r.wo;
   wkHome(`<div class="ok">✅ 已報工開始<br><b>${esc(r.itemName)}</b>${w ? `<br>共 ${w.boxes} 箱／共 ${w.qty} ${esc(w.unit)}` : ''}<br>開始時間：${esc(r.start)}${r.closed.length ? '<br><span style="font-size:14px">' + closedTxt(r.closed) + '</span>' : ''}</div>`);
 }
-async function wkEnd(){
+async function wkEnd(q){
   $('main').innerHTML = '<div class="spin"></div>';
-  const r = await prod('wkEnd'); if (!r) return wkHome();
+  const r = await prod('wkEnd', q); if (!r) return wkHome();
+  if (r.need) return wqAsk(r.need, wkEnd, false);
   wkHome(`<div class="ok">✅ 已報工結束<br>${closedTxt(r.closed)}</div>`);
 }
 async function wfStart(){
@@ -206,11 +231,11 @@ async function wfStart(){
   $('main').innerHTML = '<div class="spin"></div>';
   const w = await prod('woFinishInfo', {code}); if (!w) return wkHome();
   if (!w.open) return wkHome(`<div class="card err">這張工單的箱都已完工（${esc(w.no)}）</div>`);
-  WF = { code: w.no, w, n: w.open, result: '' }; wfView();
+  LASTERR = ''; WF = { code: w.no, w, n: w.open, result: '' }; wfView();
 }
 function wfView(){
   const w = WF.w, all = WF.n === w.open;
-  $('main').innerHTML = `<button class="back" data-act="wkhome">‹ 報工</button>
+  $('main').innerHTML = `<button class="back" data-act="wkhome">‹ 報工</button>${LASTERR ? `<div class="card err">${esc(LASTERR)}</div>` : ''}
     <div class="card"><b style="font-size:19px">${esc(w.itemName)}</b><div style="color:var(--mute);font-size:14px">${esc(w.no)}・→ ${esc(w.wh)}</div>
     <div style="margin-top:6px">共 ${w.boxes} 箱／共 ${w.qty} ${esc(w.unit)}，還沒完工 <b>${w.open}</b> 箱</div></div>
     <div class="h2">這次完成幾箱？</div>
@@ -232,7 +257,9 @@ document.addEventListener('click', e => {
   if (d.wk === 'start') wkStart();
   if (d.wk === 'end') { if (confirm('結束目前的報工？')) wkEnd(); }
   if (d.wk === 'finish') wfStart();
-  if (d.act === 'wkhome') wkHome();
+  if (d.act === 'wkhome') { LASTERR = ''; wkHome(); }
+  if (d.act === 'wqgo') wqSend(false);
+  if (d.act === 'wqother') wqSend(true);
   if (d.wn) { WF.n = Math.max(0, Math.min(WF.w.open, WF.n + Number(d.wn))); if (WF.n === WF.w.open) WF.result = ''; wfView(); }
   if (d.wr) { WF.result = d.wr; wfView(); }
   if (d.act === 'wfgo') wfGo();

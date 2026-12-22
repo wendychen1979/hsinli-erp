@@ -38,7 +38,7 @@
   <div id="reader"></div>
   <div id="view"></div>
   <section class="card">
-    <div class="muted">這台平板的工作中心（沒有工單、掃產品條碼時用）</div>
+    <div class="muted">這台平板的工作中心（產品沒設工作中心時，預先帶這個）</div>
     <select id="tabWc" onchange="lsSet('woTabWc', this.value)"></select>
   </section>
 </main>
@@ -51,7 +51,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hm = s => String(s || '').replace(/^\d{4}\//, '').slice(0, 11);
 async function call(a, data) {
-  const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ a, mode: '平板', v: 2, wc: lsGet('woTabWc') || '' }, data || {})) });
+  const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ a, mode: '平板', v: 3, wc: lsGet('woTabWc') || '' }, data || {})) });
   const j = await r.json(); if (!j.ok) throw new Error(j.msg || '發生錯誤'); return j.r !== undefined ? j.r : j;
 }
 function err(t) { $('msg').textContent = t || ''; $('msg').classList.toggle('hide', !t); if (t) window.scrollTo(0, 0); }
@@ -114,11 +114,28 @@ function wqSend(other) {
   if (!other && !/^\d{1,6}$/.test(v)) return err('請輸入數量（整數）');
   const q = WQ; WQ = null; q.go({ qty: v, qtyNo: q.need.no });
 }
+// 產品沒有設工作中心：請員工選一次（會記到產品，下次不用再選）
+let WC_GO = null;
+function wcAsk(nw, go) {
+  WC_GO = go;
+  $('view').innerHTML = `<section class="card"><h2>${esc(nw.itemName || nw.item)}</h2><div class="muted">${esc(nw.item)}</div>
+    <p>這個產品在哪一站做？</p>
+    <select id="wcSel"><option value="">— 選擇 —</option>${nw.list.map(w => `<option value="${esc(w.no)}" ${w.no === nw.def ? 'selected' : ''}>${esc(w.name)}（${esc(w.site)}）</option>`).join('')}</select>
+    <p class="muted">選一次就好，之後掃同一個產品不會再問。</p>
+    <button class="main" onclick="wcSend()">確定，開始報工</button><p></p><button onclick="refresh()">取消</button></section>`;
+  touch();
+}
+function wcSend() {
+  if (busy) return;
+  const v = $('wcSel').value; if (!v) return err('請選工作中心');
+  const go = WC_GO; WC_GO = null; if (go) go(v);
+}
 async function doStart(code, q) {
   if (!code || busy) return; busy = true; err(''); scanOff();
   try {
     const r = await call('wkStart', Object.assign({ emp: EMP.no, code: code.trim() }, q || {})), w = r.wo;
-    if (r.need) return wqAsk(r.need, x => doStart(code, x), true);
+    if (r.need) return wqAsk(r.need, x => doStart(code, Object.assign({}, q, x)), true);
+    if (r.needWc) return wcAsk(r.needWc, w => doStart(code, Object.assign({}, q, { itemWc: w })));
     await refresh(`<div class="ok">✅ 已報工開始<br><b>${esc(r.itemName)}</b>${w ? `<br>共 ${w.boxes} 箱／共 ${w.qty} ${esc(w.unit)}` : ''}<br>開始時間：${esc(r.start)}${r.closed.length ? '<br><span class="muted">' + closedTxt(r.closed) + '</span>' : ''}</div>`);
   } catch (e) { err(e.message); vScan('start'); } finally { busy = false; }
 }

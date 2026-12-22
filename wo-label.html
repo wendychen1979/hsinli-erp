@@ -93,7 +93,7 @@ async function loadUnprinted() {
     if (!list.length) { p.innerHTML = ''; note('', '沒有未印標籤的工單'); return; }
     p.innerHTML = '<table><tr><th><input type="checkbox" id="all" checked onchange="document.querySelectorAll(\'.pk\').forEach(c => c.checked = this.checked)"></th>' +
       '<th>工單號</th><th>品名</th><th>數量</th><th>箱數</th><th>交期</th><th>目的</th></tr>' +
-      list.map(w => '<tr><td><input type="checkbox" class="pk" value="' + esc(w.no) + '" checked></td><td>' + esc(w.no) + (w.rush === '是' ? ' <b>急</b>' : '') +
+      list.map(w => '<tr><td><input type="checkbox" class="pk" value="' + esc(w.no) + '" checked></td><td>' + esc(w.no) + (w.rush === '是' ? ' <b>急</b>' : '') + (w.srcType === '庫存備貨' ? ' <b>庫存備貨</b>' : '') +
         '</td><td>' + esc(w.itemName) + '</td><td>' + w.qty + '</td><td>' + w.boxes + '</td><td>' + esc(w.due) + '</td><td>' + esc(w.wh) + '</td></tr>').join('') +
       '</table><p><button onclick="loadPicked()">產生勾選工單的標籤</button></p>';
     note('', '共 ' + list.length + ' 張工單未印標籤');
@@ -114,6 +114,7 @@ async function load(wos) {
         const d = document.createElement('div'); d.className = 'lb';
         d.innerHTML = '<div><div class="name">' + esc(L.itemName) + '</div>' +
           '<div class="seq">第 ' + b.seq + ' / ' + total + ' 箱' + (L.rush === '是' ? '<span class="rush">急</span>' : '') + '</div>' +
+          (L.srcType === '庫存備貨' ? '<div class="qty"><span class="rush" style="margin-left:0">庫存備貨</span> 拿現貨</div>' : '') +
           '<div class="qty">本箱 ' + b.qty + ' ' + esc(L.unit) + '</div>' +
           '<div class="meta">' + esc(L.no) + '　' + esc(L.item) + '<br>' + esc(L.wcName) + '　→ ' + esc(L.wh || '') +
           (L.needCtr ? '（' + esc(L.needCtr) + '）' : '') + (L.cust ? '　' + esc(L.cust) : '') +

@@ -186,7 +186,7 @@ async function wkHome(msg){
   title('報工', ME.id + ' ' + ME.name); $('main').innerHTML = '<div class="spin"></div>';
   const r = await prod('wkStatus'); if (!r) return;
   $('main').innerHTML = `<button class="back" data-act="menu">‹ 現場作業</button>${msg || ''}${curHtml(r.open)}
-    <div class="wk3"><button class="b1" data-wk="start">▶ 報工開始</button><button class="b2" data-wk="end">■ 報工結束</button><button class="b3" data-wk="finish">✔ 工單完工</button></div>
+    <div class="wk3"><button class="b1" data-wk="start">▶ 報工開始</button><button class="b2" data-wk="end">■ 報工結束</button><button class="b3" data-wk="finish">✔ 工單完工／備貨完成</button></div>
     <p style="font-size:14px;color:var(--mute)">開始：掃工單標籤（沒有工單就掃產品條碼）。換做別的工單直接按「報工開始」，上一筆會自動結束。</p>`;
 }
 const closedTxt = c => c && c.length ? c.map(x => `已結束：${esc(x.itemName || x.item)}（${esc(hm(x.start))}～${esc(hm(x.end).slice(-5))}，${x.mins} 分${x.ot ? '，加班 ' + x.ot + ' 分' : ''}）${x.qty ? '，完成數量 <b>' + x.qty + '</b>' : ''}`).join('<br>') : '';
@@ -254,10 +254,11 @@ function wfView(){
   $('main').innerHTML = `<button class="back" data-act="wkhome">‹ 報工</button>${LASTERR ? `<div class="card err">${esc(LASTERR)}</div>` : ''}
     <div class="card"><b style="font-size:19px">${esc(w.itemName)}</b><div style="color:var(--mute);font-size:14px">${esc(w.no)}・→ ${esc(w.wh)}</div>
     <div style="margin-top:6px">共 ${w.boxes} 箱／共 ${w.qty} ${esc(w.unit)}，還沒完工 <b>${w.open}</b> 箱</div></div>
-    <div class="h2">這次完成幾箱？</div>
+    ${w.stock ? '<div class="cur"><b>庫存備貨</b><div style="font-size:14px">拿現貨裝箱，不算生產數量</div></div>' : ''}
+    <div class="h2">${w.stock ? '這次備好幾箱？' : '這次完成幾箱？'}</div>
     <div class="numrow"><button data-wn="-1">－</button><input id="wfN" type="number" inputmode="numeric" value="${WF.n}"><button data-wn="1">＋</button></div>
-    ${all ? '' : `<div class="h2">沒有全部完成，原因：</div><div class="choice"><button data-wr="明天繼續" class="${WF.result==='明天繼續'?'on':''}">明天繼續</button><button data-wr="取消生產" class="${WF.result==='取消生產'?'on':''}">取消生產</button></div>
-      <p style="font-size:14px;color:var(--mute)">取消生產會通知生管，由生管決定改工單箱數或另開工單。</p>`}
+    ${all ? '' : `<div class="h2">沒有全部完成，原因：</div><div class="choice"><button data-wr="明天繼續" class="${WF.result==='明天繼續'?'on':''}">明天繼續</button><button data-wr="取消生產" class="${WF.result==='取消生產'?'on':''}">${w.stock ? '取消備貨' : '取消生產'}</button></div>
+      <p style="font-size:14px;color:var(--mute)">取消會通知生管，由生管決定改工單箱數或另開工單。</p>`}
     <button class="btn" data-act="wfgo">送出</button>`;
   $('wfN').onchange = e => { WF.n = Math.max(0, Math.min(w.open, Math.floor(Number(e.target.value) || 0))); if (WF.n === w.open) WF.result = ''; wfView(); };
 }
@@ -266,7 +267,7 @@ async function wfGo(){
   if (!confirm('送出：完成 ' + WF.n + ' 箱' + (WF.result ? '（' + WF.result + '）' : '') + '？')) return;
   $('main').innerHTML = '<div class="spin"></div>';
   const r = await prod('woFinish', {code: WF.code, boxes: WF.n, result: WF.result}); if (!r) return wfView();
-  wkHome(`<div class="ok">✅ 工單完工已送出<br><b>${esc(r.itemName)}</b><br>完成 ${r.boxes} 箱（${r.good} ${esc(r.unit)}）${r.left ? '，還剩 ' + r.left + ' 箱' : ''}<br>${esc(r.result)}${r.result === '取消生產' ? '，已通知生管' : ''}</div>`);
+  wkHome(`<div class="ok">✅ ${r.stock ? '備貨完成' : '工單完工'}已送出<br><b>${esc(r.itemName)}</b><br>完成 ${r.boxes} 箱（${r.good} ${esc(r.unit)}）${r.left ? '，還剩 ' + r.left + ' 箱' : ''}<br>${esc(r.result)}${/^取消/.test(r.result) ? '，已通知生管' : ''}</div>`);
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;

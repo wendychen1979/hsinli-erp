@@ -161,7 +161,7 @@ document.addEventListener('click', async e => {
 const PROD_API = 'https://script.google.com/macros/s/AKfycbxbcPRVgSIwXeBWqJx7U1tiYcGq8jK9wIewowMxEC22rUKPC-fWUbN2HkdG1xnwIpr_/exec';
 let WF = null, WQ = null, LASTERR = '';
 async function prod(a, data){ if (BUSY) return null; BUSY = true;
-  try { const r = await (await fetch(PROD_API, {method:'POST', body: JSON.stringify(Object.assign({a, emp: ME.id, mode: 'LINE', v: 2}, data || {}))})).json();
+  try { const r = await (await fetch(PROD_API, {method:'POST', body: JSON.stringify(Object.assign({a, emp: ME.id, mode: 'LINE', v: 3}, data || {}))})).json();
     if (!r.ok) { LASTERR = r.msg || '失敗'; err(LASTERR); return null; } LASTERR = ''; return r.r; }
   catch (x) { LASTERR = '連線失敗：' + (x.message || x); err(LASTERR); return null; } finally { BUSY = false; } }
 const hm = s => String(s || '').replace(/^\d{4}\//, '').slice(0, 11);
@@ -210,13 +210,29 @@ function wqSend(other){
   const q = WQ; if (!other && !confirm('送出：' + (q.need.itemName || q.need.item) + '，做了 ' + Number(v) + ' ' + (q.need.unit || '個') + '？')) return;
   WQ = null; q.go({ qty: v, qtyNo: q.need.no });
 }
+// 產品沒有設工作中心：請員工選一次（會記到產品，下次不用再選）
+let WC_GO = null;
+function wcAsk(nw, go){
+  WC_GO = go;
+  $('main').innerHTML = `<button class="back" data-act="wkhome">‹ 報工</button>
+    <div class="card"><b style="font-size:19px">${esc(nw.itemName || nw.item)}</b><div style="color:var(--mute);font-size:14px">${esc(nw.item)}</div></div>
+    <div class="h2">這個產品在哪一站做？</div>
+    <select class="tin" id="wcSel"><option value="">— 選擇 —</option>${nw.list.map(w => `<option value="${esc(w.no)}" ${w.no === nw.def ? 'selected' : ''}>${esc(w.name)}（${esc(w.site)}）</option>`).join('')}</select>
+    <p style="font-size:14px;color:var(--mute)">選一次就好，之後掃同一個產品不會再問。</p>
+    <button class="btn" data-act="wcgo">確定，開始報工</button>`;
+}
+function wcSend(){
+  const v = $('wcSel').value; if (!v) return alert('請選工作中心');
+  const go = WC_GO; WC_GO = null; if (go) go(v);
+}
 async function wkStart(){
   const code = await scanCode(); if (code) wkStartGo(code);
 }
 async function wkStartGo(code, q){
   $('main').innerHTML = '<div class="spin"></div>';
   const r = await prod('wkStart', Object.assign({code}, q || {})); if (!r) return wkHome();
-  if (r.need) return wqAsk(r.need, x => wkStartGo(code, x), true);
+  if (r.need) return wqAsk(r.need, x => wkStartGo(code, Object.assign({}, q, x)), true);
+  if (r.needWc) return wcAsk(r.needWc, w => wkStartGo(code, Object.assign({}, q, {itemWc: w})));
   const w = r.wo;
   wkHome(`<div class="ok">✅ 已報工開始<br><b>${esc(r.itemName)}</b>${w ? `<br>共 ${w.boxes} 箱／共 ${w.qty} ${esc(w.unit)}` : ''}<br>開始時間：${esc(r.start)}${r.closed.length ? '<br><span style="font-size:14px">' + closedTxt(r.closed) + '</span>' : ''}</div>`);
 }
@@ -258,6 +274,7 @@ document.addEventListener('click', e => {
   if (d.wk === 'end') { if (confirm('結束目前的報工？')) wkEnd(); }
   if (d.wk === 'finish') wfStart();
   if (d.act === 'wkhome') { LASTERR = ''; wkHome(); }
+  if (d.act === 'wcgo') wcSend();
   if (d.act === 'wqgo') wqSend(false);
   if (d.act === 'wqother') wqSend(true);
   if (d.wn) { WF.n = Math.max(0, Math.min(WF.w.open, WF.n + Number(d.wn))); if (WF.n === WF.w.open) WF.result = ''; wfView(); }

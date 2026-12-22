@@ -46,12 +46,12 @@
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 const API = new URLSearchParams(location.search).get('api') || 'https://script.google.com/macros/s/AKfycbxbcPRVgSIwXeBWqJx7U1tiYcGq8jK9wIewowMxEC22rUKPC-fWUbN2HkdG1xnwIpr_/exec';
-let EMP = null, mode = '', scanner = null, busy = false, WF = null, idle = null;
+let EMP = null, mode = '', scanner = null, busy = false, WF = null, WQ = null, idle = null;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hm = s => String(s || '').replace(/^\d{4}\//, '').slice(0, 11);
 async function call(a, data) {
-  const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ a, mode: '平板', wc: lsGet('woTabWc') || '' }, data || {})) });
+  const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ a, mode: '平板', v: 2, wc: lsGet('woTabWc') || '' }, data || {})) });
   const j = await r.json(); if (!j.ok) throw new Error(j.msg || '發生錯誤'); return j.r !== undefined ? j.r : j;
 }
 function err(t) { $('msg').textContent = t || ''; $('msg').classList.toggle('hide', !t); if (t) window.scrollTo(0, 0); }
@@ -97,18 +97,35 @@ function vScan(m) {
   $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') (m === 'start' ? doStart : doFinishInfo)(e.target.value); });
   scanOn(m);
 }
-const closedTxt = c => c && c.length ? c.map(x => `已結束：${esc(x.itemName || x.item)}（${esc(hm(x.start))}～${esc(hm(x.end).slice(-5))}，${x.mins} 分${x.ot ? '，加班 ' + x.ot + ' 分' : ''}）`).join('<br>') : '';
-async function doStart(code) {
+const closedTxt = c => c && c.length ? c.map(x => `已結束：${esc(x.itemName || x.item)}（${esc(hm(x.start))}～${esc(hm(x.end).slice(-5))}，${x.mins} 分${x.ot ? '，加班 ' + x.ot + ' 分' : ''}）${x.qty ? '，完成數量 <b>' + x.qty + '</b>' : ''}`).join('<br>') : '';
+// 沒有工單的那筆要結束時，先問做了幾個；WQ＝{need, go(數量資料)}
+function wqAsk(need, go, start) {
+  WQ = { need, go }; const u = esc(need.unit || '個');
+  $('view').innerHTML = `<section class="card">${start ? '<div class="muted">開始新的之前，先報上一個：</div>' : ''}<h2>${esc(need.itemName || need.item)}</h2>
+    <div class="muted">${esc(need.item)}・開始 ${esc(hm(need.start))}</div><p>做了幾${u}？</p>
+    <div class="num"><input id="wqN" type="number" inputmode="numeric" min="0" placeholder="輸入數量"></div><p class="muted">還沒做好填 0。</p>
+    <button class="main" onclick="wqSend(false)">送出</button>
+    <p class="muted">好幾個人一起做，只要一個人報數量：</p><button onclick="wqSend(true)">由別人報數量</button> <button onclick="refresh()">取消</button></section>`;
+  touch();
+}
+function wqSend(other) {
+  if (!WQ || busy) return;
+  const v = other ? 'other' : $('wqN').value.trim();
+  if (!other && !/^\d{1,6}$/.test(v)) return err('請輸入數量（整數）');
+  const q = WQ; WQ = null; q.go({ qty: v, qtyNo: q.need.no });
+}
+async function doStart(code, q) {
   if (!code || busy) return; busy = true; err(''); scanOff();
   try {
-    const r = await call('wkStart', { emp: EMP.no, code: code.trim() }), w = r.wo;
+    const r = await call('wkStart', Object.assign({ emp: EMP.no, code: code.trim() }, q || {})), w = r.wo;
+    if (r.need) return wqAsk(r.need, x => doStart(code, x), true);
     await refresh(`<div class="ok">✅ 已報工開始<br><b>${esc(r.itemName)}</b>${w ? `<br>共 ${w.boxes} 箱／共 ${w.qty} ${esc(w.unit)}` : ''}<br>開始時間：${esc(r.start)}${r.closed.length ? '<br><span class="muted">' + closedTxt(r.closed) + '</span>' : ''}</div>`);
   } catch (e) { err(e.message); vScan('start'); } finally { busy = false; }
 }
-async function doEnd() {
+async function doEnd(q) {
   if (busy) return; busy = true; err('');
-  try { const r = await call('wkEnd', { emp: EMP.no }); await refresh(`<div class="ok">✅ 已報工結束<br>${closedTxt(r.closed)}</div>`); }
-  catch (e) { err(e.message); } finally { busy = false; }
+  try { const r = await call('wkEnd', Object.assign({ emp: EMP.no }, q || {})); if (r.need) return wqAsk(r.need, doEnd, false); await refresh(`<div class="ok">✅ 已報工結束<br>${closedTxt(r.closed)}</div>`); }
+  catch (e) { await refresh(); err(e.message); } finally { busy = false; }
 }
 async function doFinishInfo(code) {
   if (!code || busy) return; busy = true; err(''); scanOff();
